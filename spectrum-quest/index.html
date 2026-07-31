@@ -142,11 +142,38 @@
   .feedback .verdict { font-size: 18px; font-weight: 700; }
   .feedback .verdict.good { color: var(--good); }
   .feedback .verdict.bad { color: var(--bad); }
-  .feedback .explain { font-size: 14px; color: var(--dim); margin-top: 6px; line-height: 1.5; }
-  .next-btn {
-    margin-top: 12px; padding: 12px 30px; font-size: 16px; font-weight: 700; cursor: pointer;
-    border-radius: 12px; border: none; background: var(--accent); color: #0b0e1a;
+  .feedback .explain {
+    font-size: 15px; color: #bec6ea; margin: 10px auto 0; line-height: 1.55; max-width: 480px;
+    background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.14);
+    border-radius: 12px; padding: 10px 14px; text-align: left;
   }
+  .next-btn {
+    margin-top: 12px; padding: 12px 34px; font-size: 16px; font-weight: 700; cursor: pointer;
+    border-radius: 12px; border: none; background: var(--accent); color: #0b0e1a;
+    animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,209,102,.5); } 50% { box-shadow: 0 0 0 9px rgba(255,209,102,0); } }
+
+  /* ---------- score, sparks & power-ups ---------- */
+  .power-row { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+  .power-btn {
+    background: var(--card2); border: 1px solid rgba(255,255,255,.16); color: var(--ink);
+    border-radius: 999px; padding: 8px 16px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+  }
+  .power-btn:not(:disabled):active { transform: scale(.94); }
+  .power-btn:disabled { opacity: .35; cursor: default; }
+  .float-pop {
+    position: fixed; z-index: 70; pointer-events: none; font-weight: 800; font-size: 19px;
+    color: var(--accent); text-shadow: 0 2px 10px rgba(0,0,0,.7);
+    animation: floatUp 1.15s ease-out forwards;
+  }
+  @keyframes floatUp { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(-64px) scale(1.3); } }
+
+  /* ---------- Photon Rush mini-game ---------- */
+  .rush-canvas { width: 100%; height: 300px; border-radius: 14px; background: rgba(0,0,0,.4); touch-action: none; cursor: crosshair; display: block; }
+  .rush-timer { height: 8px; border-radius: 4px; background: rgba(255,255,255,.1); margin: 12px 0 4px; overflow: hidden; }
+  .rush-timer > div { height: 100%; border-radius: 4px; background: var(--accent); }
+  .rush-haul { font-size: 15px; font-weight: 700; margin-top: 6px; min-height: 22px; }
 
   /* ---------- overlays ---------- */
   .overlay {
@@ -182,6 +209,7 @@
     <div class="spectrum-bar"><div class="spectrum-veil" id="spectrumVeil"></div></div>
     <div class="spectrum-caption"><span>long waves · low energy</span><span>short waves · high energy</span></div>
     <button class="continue-btn" id="continueBtn">▶ Continue</button>
+    <div id="mapStats" style="display:flex;justify-content:center;gap:14px;color:var(--dim);font-size:13.5px;margin-bottom:4px"></div>
     <div class="band-list" id="bandList"></div>
     <footer>
       Progress saves automatically on this device. <button id="resetBtn">Reset progress</button>
@@ -196,7 +224,7 @@
       <div class="streak" id="streakLabel"></div>
     </div>
     <div class="mastery-wrap">
-      <div class="mastery-label"><span>Mastery</span><span id="masteryPct">0%</span></div>
+      <div class="mastery-label"><span>Mastery <b id="masteryPct" style="color:var(--ink)">0%</b></span><span id="scoreLabel" style="color:var(--ink);font-weight:700">⭐ 0</span></div>
       <div class="mastery-bar"><div class="mastery-fill" id="masteryFill"></div></div>
     </div>
     <canvas id="waveCanvas"></canvas>
@@ -267,8 +295,9 @@ const sfxMaster  = () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => to
 
 /* ---------- persistence ---------- */
 const SAVE_KEY = "spectrumQuestV1";
-let save = { unlocked: 1, mastery: {}, bestStreak: 0 };
+let save = { unlocked: 1, mastery: {}, bestStreak: 0, score: 0, sparks: 0 };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.mastery) save = s; } catch (e) {}
+save.score = save.score || 0; save.sparks = save.sparks || 0;
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
 
 /* =====================================================================
@@ -601,6 +630,8 @@ function renderMap() {
   const target = BANDS[currentIdx];
   cb.textContent = masteredCount === BANDS.length ? "🏆 You mastered the whole spectrum! Free play ▶" : `▶ Continue: ${target.emoji} ${target.name}`;
   cb.onclick = () => startBand(currentIdx);
+  $("mapStats").innerHTML =
+    `<span>⭐ ${fmtNum(save.score)} points</span><span>⚡ ${save.sparks} sparks</span><span>🔥 best streak ${save.bestStreak}</span>`;
 }
 
 /* ---------- game screen ---------- */
@@ -629,11 +660,18 @@ function updateHud() {
   $("masteryFill").style.background = BANDS[current].color;
   $("masteryPct").textContent = Math.round(m) + "%";
   $("streakLabel").textContent = streak >= 2 ? `🔥 ${streak}` : "";
+  $("scoreLabel").innerHTML = `⭐ ${fmtNum(save.score)} &nbsp;⚡ ${save.sparks}`;
+  const ff = $("ffBtn");
+  if (ff) ff.disabled = answered || save.sparks < 1 || ffUsed;
 }
 
 let q = null;
+let ffUsed = false;     // 50/50 already spent on this question
+let pendingRush = false; // Photon Rush queued for after this question
+
 function nextQuestion() {
   answered = false;
+  ffUsed = false;
   const b = BANDS[current];
   q = b.gen(tierOf(masteryOf(current)));
   $("qVisual").innerHTML = q.visual || "";
@@ -657,6 +695,40 @@ function nextQuestion() {
     btn.addEventListener("click", () => choose(btn, o));
     ans.appendChild(btn);
   });
+  document.querySelectorAll(".power-row").forEach((r) => r.remove());
+  const fbRow = document.createElement("div");
+  fbRow.className = "power-row";
+  fbRow.innerHTML = `<button class="power-btn" id="ffBtn" title="Spend 1 spark to remove two wrong answers">⚡ 50/50 — melt 2 wrong answers</button>`;
+  ans.after(fbRow);
+  $("ffBtn").addEventListener("click", fiftyFifty);
+  updateHud();
+}
+
+function fiftyFifty() {
+  if (answered || ffUsed || save.sparks < 1) return;
+  ffUsed = true;
+  save.sparks--;
+  persist();
+  tone(880, 0.15); tone(1320, 0.2, 0.1);
+  const buttons = Array.from($("answers").children);
+  const wrongs = shuffle(buttons.map((b2, i) => (q.options[i].correct ? -1 : i)).filter((i) => i >= 0)).slice(0, 2);
+  wrongs.forEach((i) => {
+    buttons[i].style.transition = "opacity .5s, transform .5s";
+    buttons[i].style.opacity = "0.12"; buttons[i].style.transform = "scale(.9)";
+    buttons[i].disabled = true;
+  });
+  updateHud();
+}
+
+function floatPopup(el, text) {
+  const r = el.getBoundingClientRect();
+  const s = document.createElement("span");
+  s.className = "float-pop";
+  s.textContent = text;
+  s.style.left = r.left + r.width / 2 - 20 + "px";
+  s.style.top = r.top - 6 + "px";
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 1200);
 }
 
 function choose(btn, opt) {
@@ -671,20 +743,24 @@ function choose(btn, opt) {
     btn.classList.add("correct");
     streak++;
     save.bestStreak = Math.max(save.bestStreak, streak);
+    const combo = Math.min(streak, 5);
+    const pts = 10 * combo;
+    save.score += pts;
+    floatPopup(btn, combo > 1 ? `+${pts} ⭐ ×${combo}` : `+${pts} ⭐`);
+    if (streak % 3 === 0) { save.sparks++; setTimeout(() => floatPopup($("streakLabel"), "+1 ⚡"), 350); }
     const gain = 12 + 2 * Math.min(Math.max(streak - 1, 0), 4);
     const before = masteryOf(current);
     save.mastery[id] = Math.min(MASTERY_GOAL, before + gain);
     persist();
     sfxCorrect();
     confettiBurst(btn);
-    fb.innerHTML = `<div class="verdict good">${pick(["Nice! ✨", "Boom! 💥", "Wave rider! 🌊", "Exactly right! 🎯", "Glowing! 🌟"])} +${gain}</div>
-                    <div class="explain">${q.explain || ""}</div>`;
+    const crossedGoal = masteryOf(current) >= MASTERY_GOAL && before < MASTERY_GOAL;
+    pendingRush = !crossedGoal && [25, 50, 75].some((t) => before < t && masteryOf(current) >= t);
+    fb.innerHTML = `<div class="verdict good">${pick(["Nice! ✨", "Boom! 💥", "Wave rider! 🌊", "Exactly right! 🎯", "Glowing! 🌟"])}${streak >= 3 ? ` &nbsp;🔥×${combo} combo!` : ""}</div>
+                    <div class="explain">💡 ${q.explain || ""}</div>
+                    ${crossedGoal ? "" : `<button class="next-btn" id="nextBtn">${pendingRush ? "⚡ Photon Rush! ▶" : "Next ▶"}</button>`}`;
     updateHud();
-    if (masteryOf(current) >= MASTERY_GOAL && before < MASTERY_GOAL) {
-      setTimeout(() => bandMastered(), 900);
-    } else {
-      setTimeout(() => { if (answered) nextQuestion(); }, 1600);
-    }
+    if (crossedGoal) setTimeout(() => bandMastered(), 900);
   } else {
     btn.classList.add("wrong");
     buttons.forEach((b2, i2) => { if (q.options[i2].correct) b2.classList.add("correct"); });
@@ -694,11 +770,121 @@ function choose(btn, opt) {
     sfxWrong();
     $("qcard").classList.remove("shake"); void $("qcard").offsetWidth; $("qcard").classList.add("shake");
     fb.innerHTML = `<div class="verdict bad">Not quite — see the green one?</div>
-                    <div class="explain">${q.explain || ""}</div>
+                    <div class="explain">💡 ${q.explain || ""}</div>
                     <button class="next-btn" id="nextBtn">Next ▶</button>`;
     updateHud();
-    $("nextBtn").addEventListener("click", nextQuestion);
   }
+  const nb = $("nextBtn");
+  if (nb) nb.addEventListener("click", advance);
+}
+
+function advance() {
+  if (pendingRush) { pendingRush = false; photonRush(); }
+  else nextQuestion();
+}
+
+/* Enter / Space advance when a Next button is showing. */
+addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && $("nextBtn") && !document.querySelector(".overlay")) {
+    e.preventDefault();
+    advance();
+  }
+});
+
+/* ---------- Photon Rush mini-game ---------- */
+function photonRush() {
+  const [tName, tHex] = PHOTON_COLORS[ri(0, PHOTON_COLORS.length - 1)];
+  const DURATION = 12000;
+  const ov = document.createElement("div");
+  ov.className = "overlay";
+  ov.innerHTML = `<div class="overlay-card" style="max-width:520px">
+      <h2 style="margin-top:0">⚡ Photon Rush!</h2>
+      <p>Tap only the <b style="color:${tHex}">${tName}</b> photons! Each catch = ⭐, every 4 catches = ⚡</p>
+      <canvas class="rush-canvas" id="rushCv"></canvas>
+      <div class="rush-timer"><div id="rushTimer" style="width:100%"></div></div>
+      <div class="rush-haul" id="rushHaul">Caught: 0</div>
+      <div class="overlay-actions"><button class="btn-ghost" id="rushSkip">Skip ▶</button></div>
+    </div>`;
+  document.body.appendChild(ov);
+  const cv = ov.querySelector("#rushCv"), ctx = cv.getContext("2d");
+  let photons = [], caught = 0, raf = null, spawnTimer = 0, done = false;
+  const start = performance.now();
+  let last = start;
+
+  function finish() {
+    if (done) return;
+    done = true;
+    cancelAnimationFrame(raf);
+    const ptsWon = caught * 15, sparksWon = Math.floor(caught / 4);
+    save.score += ptsWon;
+    save.sparks += sparksWon;
+    persist();
+    updateHud();
+    if (caught > 0) sfxMaster();
+    ov.querySelector(".overlay-card").innerHTML = `
+      <div class="big-emoji">${caught >= 8 ? "🌟" : caught >= 4 ? "✨" : "💫"}</div>
+      <h2>${caught} ${tName} photon${caught === 1 ? "" : "s"} caught!</h2>
+      <p>${caught === 0 ? "Slippery little things! You'll get 'em next time." : `<b>+${fmtNum(ptsWon)} ⭐</b>${sparksWon ? ` &nbsp;·&nbsp; <b>+${sparksWon} ⚡ spark${sparksWon === 1 ? "" : "s"}</b>` : ""}`}</p>
+      <div class="overlay-actions"><button class="continue-btn" style="width:auto;margin:0;padding:12px 26px" id="rushDone">Keep climbing ▶</button></div>`;
+    ov.querySelector("#rushDone").addEventListener("click", () => { ov.remove(); nextQuestion(); });
+  }
+
+  function frame(now) {
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== w * devicePixelRatio) { cv.width = w * devicePixelRatio; cv.height = h * devicePixelRatio; }
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    const dt = Math.min(50, now - last); last = now;
+    const elapsed = now - start;
+    ov.querySelector("#rushTimer").style.width = Math.max(0, 100 - (elapsed / DURATION) * 100) + "%";
+    if (elapsed >= DURATION) { finish(); return; }
+    // spawn — a touch faster as time runs out
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnTimer = 460 - (elapsed / DURATION) * 200;
+      const [n, hex] = PHOTON_COLORS[ri(0, PHOTON_COLORS.length - 1)];
+      photons.push({ x: 20 + Math.random() * (w - 40), y: -14, vy: 0.05 + Math.random() * 0.04, ph: Math.random() * 6, name: n, hex, r: 13, dead: 0 });
+    }
+    ctx.clearRect(0, 0, w, h);
+    photons = photons.filter((p) => p.y < h + 20 && p.dead < 12);
+    for (const p of photons) {
+      if (p.dead) { p.dead++; }
+      p.y += p.vy * dt;
+      const wob = Math.sin(p.y / 26 + p.ph) * 14; // photons surf their own little wave
+      ctx.beginPath();
+      ctx.arc(p.x + wob, p.y, p.dead ? p.r * (1 + p.dead / 6) : p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.dead ? p.hex + "22" : p.hex;
+      ctx.shadowColor = p.hex; ctx.shadowBlur = p.dead ? 0 : 14;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  cv.addEventListener("pointerdown", (e) => {
+    if (done) return;
+    const rect = cv.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    let best = null, bestD = 30;
+    for (const p of photons) {
+      if (p.dead) continue;
+      const wob = Math.sin(p.y / 26 + p.ph) * 14;
+      const d = Math.hypot(p.x + wob - x, p.y - y);
+      if (d < bestD) { best = p; bestD = d; }
+    }
+    if (!best) return;
+    if (best.name === tName) {
+      photons = photons.filter((p) => p !== best);
+      caught++;
+      ov.querySelector("#rushHaul").textContent = `Caught: ${caught}`;
+      tone(520 + caught * 60, 0.12);
+      spawnConfetti(e.clientX, e.clientY, 10, 0.8);
+    } else {
+      best.dead = 1; // wrong color fizzles away
+      tone(140, 0.15, 0, "triangle", 0.07);
+    }
+  });
+  ov.querySelector("#rushSkip").addEventListener("click", finish);
+  raf = requestAnimationFrame(frame);
 }
 
 function bandMastered() {
@@ -801,7 +987,7 @@ function bigConfetti() {
 /* ---------- reset ---------- */
 $("resetBtn").addEventListener("click", () => {
   if (confirm("Erase all progress and start from Rainbow Valley?")) {
-    save = { unlocked: 1, mastery: {}, bestStreak: 0 };
+    save = { unlocked: 1, mastery: {}, bestStreak: 0, score: 0, sparks: 0 };
     persist();
     renderMap();
   }
