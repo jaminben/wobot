@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Spectrum Quest — climb the waves of light, sound &amp; radio</title>
+<style>
+  :root {
+    --bg: #0b0e1a;
+    --card: #161b2e;
+    --card2: #1e2440;
+    --ink: #eef1ff;
+    --dim: #8b93b8;
+    --accent: #ffd166;
+    --good: #2ee6a8;
+    --bad: #ff5d73;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    background: radial-gradient(1200px 700px at 70% -10%, #1a2145 0%, var(--bg) 55%);
+    color: var(--ink);
+    font-family: "Avenir Next", "Segoe UI", system-ui, -apple-system, sans-serif;
+    overflow-x: hidden;
+  }
+  #app { max-width: 760px; margin: 0 auto; padding: 16px 14px 60px; position: relative; }
+
+  /* ---------- header ---------- */
+  header { text-align: center; padding: 8px 0 4px; }
+  h1 {
+    font-size: clamp(26px, 6vw, 40px);
+    letter-spacing: 1px;
+    background: linear-gradient(90deg,#ff5252,#ffb347,#ffe74c,#4ade80,#38bdf8,#a78bfa,#f472b6);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 2px 8px rgba(120,140,255,.25));
+  }
+  .tagline { color: var(--dim); font-size: 14px; margin-top: 4px; }
+
+  /* spectrum progress bar */
+  .spectrum-bar {
+    margin: 16px 0 6px; height: 26px; border-radius: 13px; position: relative;
+    background: linear-gradient(90deg,
+      #ff5252 0 12.5%, #ff8c42 12.5% 25%, #ffd166 25% 37.5%, #4ade80 37.5% 50%,
+      #38bdf8 50% 62.5%, #6366f1 62.5% 75%, #a78bfa 75% 87.5%, #f472b6 87.5% 100%);
+    box-shadow: 0 0 24px rgba(140,160,255,.25), inset 0 0 0 1px rgba(255,255,255,.15);
+    overflow: hidden;
+  }
+  .spectrum-veil {
+    position: absolute; inset: 0; background: rgba(8,10,22,.78);
+    border-radius: 0 13px 13px 0; right: 0; transition: left .8s cubic-bezier(.2,.8,.2,1);
+  }
+  .spectrum-caption { display:flex; justify-content: space-between; color: var(--dim); font-size: 11px; padding: 0 4px; }
+
+  /* ---------- band map ---------- */
+  .continue-btn {
+    display: block; width: 100%; margin: 18px 0 10px; padding: 16px;
+    font-size: 19px; font-weight: 700; color: #0b0e1a; border: none; cursor: pointer;
+    border-radius: var(--radius); background: linear-gradient(90deg, var(--accent), #ffb347);
+    box-shadow: 0 6px 20px rgba(255, 209, 102, .35);
+    transition: transform .12s;
+  }
+  .continue-btn:active { transform: scale(.97); }
+  .band-list { display: grid; gap: 10px; margin-top: 10px; }
+  .band-card {
+    display: grid; grid-template-columns: 54px 1fr auto; align-items: center; gap: 12px;
+    background: var(--card); border-radius: var(--radius); padding: 14px;
+    border: 1px solid rgba(255,255,255,.06); cursor: pointer; transition: transform .12s, border-color .2s;
+    position: relative; overflow: hidden;
+  }
+  .band-card:not(.locked):hover { border-color: rgba(255,255,255,.25); }
+  .band-card:not(.locked):active { transform: scale(.98); }
+  .band-card.locked { opacity: .45; cursor: default; filter: saturate(.3); }
+  .band-emoji {
+    width: 54px; height: 54px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+    font-size: 28px; background: var(--card2);
+  }
+  .band-info h3 { font-size: 16px; }
+  .band-skill { font-size: 12.5px; color: var(--dim); margin-top: 2px; }
+  .band-meter { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); margin-top: 8px; overflow: hidden; }
+  .band-meter > div { height: 100%; border-radius: 3px; transition: width .5s; }
+  .band-state { font-size: 22px; }
+  .band-fact {
+    grid-column: 1 / -1; font-size: 12.5px; color: var(--dim);
+    border-top: 1px dashed rgba(255,255,255,.1); padding-top: 8px; display: none;
+  }
+  .band-card.current .band-fact { display: block; }
+  .band-card.current { border-color: rgba(255, 209, 102, .5); box-shadow: 0 0 24px rgba(255,209,102,.12); }
+
+  /* ---------- game screen ---------- */
+  .topbar { display: flex; align-items: center; gap: 10px; margin: 6px 0 12px; }
+  .btn-ghost {
+    background: var(--card); color: var(--ink); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 12px; padding: 9px 14px; font-size: 14px; cursor: pointer;
+  }
+  .btn-ghost:active { transform: scale(.96); }
+  .game-band-name { font-weight: 700; font-size: 16px; flex: 1; text-align: center; }
+  .streak { font-size: 14px; color: var(--accent); font-weight: 700; min-width: 54px; text-align: right; }
+
+  .mastery-wrap { margin-bottom: 12px; }
+  .mastery-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); margin-bottom: 4px; }
+  .mastery-bar { height: 12px; border-radius: 6px; background: rgba(255,255,255,.08); overflow: hidden; }
+  .mastery-fill { height: 100%; border-radius: 6px; width: 0%; transition: width .45s cubic-bezier(.2,.8,.2,1); }
+
+  #waveCanvas { width: 100%; height: 84px; display: block; border-radius: 14px; background: rgba(0,0,0,.25); }
+
+  .qcard {
+    background: var(--card); border-radius: var(--radius); padding: 18px; margin-top: 12px;
+    border: 1px solid rgba(255,255,255,.07); min-height: 150px;
+  }
+  .qcard.shake { animation: shake .35s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-7px)} 50%{transform:translateX(7px)} 75%{transform:translateX(-4px)} }
+  .q-visual { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; margin-bottom: 14px; min-height: 10px; }
+  .dot { width: 22px; height: 22px; border-radius: 50%; box-shadow: 0 0 10px currentColor; }
+  .swatch { width: 52px; height: 52px; border-radius: 14px; box-shadow: inset 0 0 0 2px rgba(255,255,255,.25); }
+  .op { font-size: 26px; font-weight: 700; color: var(--dim); }
+  .swatch.mystery { display:flex; align-items:center; justify-content:center; font-size: 24px; background: var(--card2); color: var(--dim); }
+  .q-text { font-size: clamp(17px, 4.5vw, 21px); line-height: 1.45; text-align: center; }
+  .q-text .big { font-size: 1.35em; font-weight: 700; }
+  .tone-btn {
+    margin: 10px auto 0; display: flex; align-items: center; gap: 8px;
+    background: var(--card2); border: 1px solid rgba(255,255,255,.15); color: var(--ink);
+    padding: 9px 16px; border-radius: 999px; font-size: 14px; cursor: pointer;
+  }
+  .tone-btn:active { transform: scale(.95); }
+
+  .answers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+  .answer-btn {
+    padding: 16px 10px; font-size: clamp(16px, 4.2vw, 19px); font-weight: 600;
+    background: var(--card2); color: var(--ink); border: 2px solid rgba(255,255,255,.1);
+    border-radius: 14px; cursor: pointer; transition: transform .1s, border-color .15s, background .2s;
+    display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px;
+  }
+  .answer-btn:not(:disabled):hover { border-color: rgba(255,255,255,.35); }
+  .answer-btn:not(:disabled):active { transform: scale(.96); }
+  .answer-btn .mini-swatch { width: 26px; height: 26px; border-radius: 8px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
+  .answer-btn.correct { background: rgba(46,230,168,.18); border-color: var(--good); }
+  .answer-btn.wrong { background: rgba(255,93,115,.18); border-color: var(--bad); }
+  .answer-btn:disabled { cursor: default; }
+
+  .feedback { margin-top: 14px; text-align: center; min-height: 54px; }
+  .feedback .verdict { font-size: 18px; font-weight: 700; }
+  .feedback .verdict.good { color: var(--good); }
+  .feedback .verdict.bad { color: var(--bad); }
+  .feedback .explain {
+    font-size: 15px; color: #bec6ea; margin: 10px auto 0; line-height: 1.55; max-width: 480px;
+    background: rgba(255,255,255,.04); border: 1px dashed rgba(255,255,255,.14);
+    border-radius: 12px; padding: 10px 14px; text-align: left;
+  }
+  .next-btn {
+    margin-top: 12px; padding: 12px 34px; font-size: 16px; font-weight: 700; cursor: pointer;
+    border-radius: 12px; border: none; background: var(--accent); color: #0b0e1a;
+    animation: pulse 1.6s infinite;
+  }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(255,209,102,.5); } 50% { box-shadow: 0 0 0 9px rgba(255,209,102,0); } }
+
+  /* ---------- score, sparks & power-ups ---------- */
+  .power-row { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+  .power-btn {
+    background: var(--card2); border: 1px solid rgba(255,255,255,.16); color: var(--ink);
+    border-radius: 999px; padding: 8px 16px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+  }
+  .power-btn:not(:disabled):active { transform: scale(.94); }
+  .power-btn:disabled { opacity: .35; cursor: default; }
+  .float-pop {
+    position: fixed; z-index: 70; pointer-events: none; font-weight: 800; font-size: 19px;
+    color: var(--accent); text-shadow: 0 2px 10px rgba(0,0,0,.7);
+    animation: floatUp 1.15s ease-out forwards;
+  }
+  @keyframes floatUp { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(-64px) scale(1.3); } }
+
+  /* ---------- Photon Rush mini-game ---------- */
+  .rush-canvas { width: 100%; height: 300px; border-radius: 14px; background: rgba(0,0,0,.4); touch-action: none; cursor: crosshair; display: block; }
+  .rush-timer { height: 8px; border-radius: 4px; background: rgba(255,255,255,.1); margin: 12px 0 4px; overflow: hidden; }
+  .rush-timer > div { height: 100%; border-radius: 4px; background: var(--accent); }
+  .rush-haul { font-size: 15px; font-weight: 700; margin-top: 6px; min-height: 22px; }
+
+  /* ---------- overlays ---------- */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(5,7,16,.85); backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center; z-index: 50; padding: 20px;
+  }
+  .overlay-card {
+    background: var(--card); border-radius: 24px; padding: 32px 26px; max-width: 430px; width: 100%;
+    text-align: center; border: 1px solid rgba(255,255,255,.12); animation: pop .35s cubic-bezier(.2,1.4,.4,1);
+  }
+  @keyframes pop { from { transform: scale(.7); opacity: 0; } }
+  .overlay-card .big-emoji { font-size: 58px; }
+  .overlay-card h2 { margin: 10px 0 6px; font-size: 24px; }
+  .overlay-card p { color: var(--dim); font-size: 15px; line-height: 1.5; }
+  .overlay-actions { display: flex; gap: 10px; margin-top: 20px; justify-content: center; flex-wrap: wrap; }
+
+  #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
+  .hidden { display: none !important; }
+  footer { text-align:center; color: var(--dim); font-size: 12px; margin-top: 30px; }
+  footer button { background:none; border:none; color: var(--dim); text-decoration: underline; cursor:pointer; font-size:12px; }
+</style>
+</head>
+<body>
+<canvas id="confetti"></canvas>
+<div id="app">
+
+  <!-- ============ MAP SCREEN ============ -->
+  <div id="mapScreen">
+    <header>
+      <h1>🌈 Spectrum Quest</h1>
+      <div class="tagline">Master the math. Climb the waves. From rainbows to radio to gamma rays.</div>
+    </header>
+    <div class="spectrum-bar"><div class="spectrum-veil" id="spectrumVeil"></div></div>
+    <div class="spectrum-caption"><span>long waves · low energy</span><span>short waves · high energy</span></div>
+    <button class="continue-btn" id="continueBtn">▶ Continue</button>
+    <div id="mapStats" style="display:flex;justify-content:center;gap:14px;color:var(--dim);font-size:13.5px;margin-bottom:4px"></div>
+    <div class="band-list" id="bandList"></div>
+    <footer>
+      Progress saves automatically on this device. <button id="resetBtn">Reset progress</button>
+    </footer>
+  </div>
+
+  <!-- ============ GAME SCREEN ============ -->
+  <div id="gameScreen" class="hidden">
+    <div class="topbar">
+      <button class="btn-ghost" id="backBtn">← Map</button>
+      <div class="game-band-name" id="gameBandName"></div>
+      <div class="streak" id="streakLabel"></div>
+    </div>
+    <div class="mastery-wrap">
+      <div class="mastery-label"><span>Mastery <b id="masteryPct" style="color:var(--ink)">0%</b></span><span id="scoreLabel" style="color:var(--ink);font-weight:700">⭐ 0</span></div>
+      <div class="mastery-bar"><div class="mastery-fill" id="masteryFill"></div></div>
+    </div>
+    <canvas id="waveCanvas"></canvas>
+    <div class="qcard" id="qcard">
+      <div class="q-visual" id="qVisual"></div>
+      <div class="q-text" id="qText"></div>
+      <div id="qTone"></div>
+      <div class="answers" id="answers"></div>
+      <div class="feedback" id="feedback"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Spectrum Quest
+   One file, no dependencies. Color + math + waves, ages 5 → 45.
+   ===================================================================== */
+
+/* ---------- tiny utils ---------- */
+const $ = (id) => document.getElementById(id);
+const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1)); // random int inclusive
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const shuffle = (arr) => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const fmtNum = (n) => Number.isInteger(n) ? n.toLocaleString("en-US") : n.toLocaleString("en-US", { maximumFractionDigits: 2 });
+
+/* Build 4 unique numeric options including the answer. */
+function numOptions(ans, fmt) {
+  fmt = fmt || ((n) => fmtNum(n));
+  const mag = Math.max(1, Math.round(Math.abs(ans) * 0.15));
+  const pool = [ans + 1, ans - 1, ans + 2, ans - 2, ans + mag, ans - mag,
+                ans + 10, ans - 10, ans * 2, Math.round(ans / 2), ans + 5, ans - 5, ans + 3];
+  const opts = [ans];
+  for (const c of shuffle(pool)) {
+    if (opts.length >= 4) break;
+    if (c >= 0 && !opts.includes(c) && Number.isFinite(c)) opts.push(c);
+  }
+  let bump = 3;
+  while (opts.length < 4) { if (!opts.includes(ans + bump)) opts.push(ans + bump); bump += 2; }
+  return shuffle(opts).map((v) => ({ label: fmt(v), correct: v === ans }));
+}
+/* Options from explicit label list (first = correct). */
+function labelOptions(correct, wrongs) {
+  const opts = [{ label: correct, correct: true }];
+  for (const w of wrongs) if (opts.length < 4 && !opts.some((o) => o.label === w)) opts.push({ label: w, correct: false });
+  return shuffle(opts);
+}
+
+/* ---------- audio ---------- */
+let AC = null;
+function ac() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); return AC; }
+function tone(freq, dur = 0.4, when = 0, type = "sine", gain = 0.14) {
+  try {
+    const ctx = ac(), t = ctx.currentTime + when;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(gain, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(ctx.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  } catch (e) { /* audio unavailable — game still works */ }
+}
+const sfxCorrect = () => { tone(523, 0.15); tone(659, 0.15, 0.09); tone(784, 0.25, 0.18); };
+const sfxWrong   = () => tone(150, 0.3, 0, "triangle", 0.1);
+const sfxMaster  = () => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, 0.22, i * 0.12)); };
+
+/* ---------- persistence ---------- */
+const SAVE_KEY = "spectrumQuestV1";
+let save = { unlocked: 1, mastery: {}, bestStreak: 0, score: 0, sparks: 0 };
+try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.mastery) save = s; } catch (e) {}
+save.score = save.score || 0; save.sparks = save.sparks || 0;
+const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} };
+
+/* =====================================================================
+   BANDS — each is a region of the spectrum tied to a math skill.
+   gen(tier) returns { text, visual, tone, options, explain }
+   tier: 0 warmup · 1 core · 2 spicy  (based on current mastery)
+   ===================================================================== */
+
+const COLOR_MIX = [
+  { a: ["Red", "#ff5252"], b: ["Green", "#4ade80"], r: ["Yellow", "#ffe74c"] },
+  { a: ["Red", "#ff5252"], b: ["Blue", "#38bdf8"], r: ["Magenta", "#f472b6"] },
+  { a: ["Green", "#4ade80"], b: ["Blue", "#38bdf8"], r: ["Cyan", "#4ff0e0"] },
+];
+const MIX_NAMES = ["Yellow", "Magenta", "Cyan", "White"];
+const PHOTON_COLORS = [["red", "#ff5252"], ["blue", "#38bdf8"], ["green", "#4ade80"], ["violet", "#a78bfa"], ["orange", "#ff8c42"]];
+const NM = [["red", 700], ["orange", 620], ["yellow", 580], ["green", 530], ["blue", 470], ["violet", 400]];
+const NOTES = [["A2", 110], ["A3", 220], ["middle C", 262], ["E4", 330], ["A4", 440]];
+/* radio: λ(m) = 300 / f(MHz) — clean pairs only */
+const RADIO = [[300, 1], [150, 2], [100, 3], [75, 4], [60, 5], [50, 6], [30, 10], [15, 20], [10, 30], [3, 100], [1, 300]];
+
+function dotsVisual(groups) { // [[count, name, hex], ...]
+  return groups.map(([n, , hex]) =>
+    Array.from({ length: n }, () => `<span class="dot" style="background:${hex};color:${hex}"></span>`).join("")
+  ).join(`<span class="op">+</span>`);
+}
+function mixVisual(hexA, hexB) {
+  return `<span class="swatch" style="background:${hexA}"></span><span class="op">+</span>` +
+         `<span class="swatch" style="background:${hexB}"></span><span class="op">=</span>` +
+         `<span class="swatch mystery">?</span>`;
+}
+
+const BANDS = [
+  {
+    id: "rainbow", emoji: "🌈", name: "Rainbow Valley", region: "Visible light", skill: "Addition & color mixing",
+    color: "#ffd166", wavePx: 90,
+    fact: "Your eyes are wavelength detectors! Red light waves (~700 nm) are almost twice as long as violet ones (~400 nm).",
+    gen(tier) {
+      if (Math.random() < 0.35) {
+        const m = pick(COLOR_MIX);
+        return {
+          visual: mixVisual(m.a[1], m.b[1]),
+          text: `<b>${m.a[0]} light</b> + <b>${m.b[0]} light</b> = ?`,
+          options: labelOptions(m.r[0], shuffle(MIX_NAMES.filter((n) => n !== m.r[0]))),
+          explain: `Light <i>adds up</i>! ${m.a[0]} + ${m.b[0]} make ${m.r[0]}. Mix all three and you get white — that's how your screen works.`,
+        };
+      }
+      const max = tier === 0 ? 5 : tier === 1 ? 9 : 15;
+      const [nameA, hexA] = pick(PHOTON_COLORS);
+      let [nameB, hexB] = pick(PHOTON_COLORS);
+      while (nameB === nameA) [nameB, hexB] = pick(PHOTON_COLORS);
+      const a = ri(1, max), b = ri(1, max);
+      return {
+        visual: tier < 2 ? dotsVisual([[a, nameA, hexA], [b, nameB, hexB]]) : "",
+        text: `<b>${a}</b> ${nameA} photons + <b>${b}</b> ${nameB} photons = how many photons of light?`,
+        options: numOptions(a + b),
+        explain: `${a} + ${b} = ${a + b}. Photons are tiny packets of light — a flashlight fires out billions every second!`,
+      };
+    },
+  },
+  {
+    id: "nm", emoji: "📏", name: "Nanometer Canyon", region: "Visible light, measured", skill: "Subtraction",
+    color: "#ff8c42", wavePx: 70,
+    fact: "A nanometer is a billionth of a meter. About 100,000 wavelengths of green light fit across your fingernail.",
+    gen(tier) {
+      if (tier === 0) {
+        const a = ri(8, 20), b = ri(2, a - 1);
+        return {
+          text: `A wave was <b>${a} cm</b> tall. It shrank by <b>${b} cm</b>. How tall is it now?`,
+          options: numOptions(a - b, (n) => `${fmtNum(n)} cm`),
+          explain: `${a} − ${b} = ${a - b}. Wave height is called <i>amplitude</i> — louder sounds and brighter lights have bigger amplitude.`,
+        };
+      }
+      let [cA, nmA] = pick(NM), [cB, nmB] = pick(NM);
+      while (nmB >= nmA) { [cA, nmA] = pick(NM); [cB, nmB] = pick(NM); }
+      const diff = nmA - nmB;
+      return {
+        visual: `<span class="swatch" style="background:${NM_HEX[cA]}"></span><span class="op">vs</span><span class="swatch" style="background:${NM_HEX[cB]}"></span>`,
+        text: `${cap(cA)} light waves are <b>${nmA} nm</b> long. ${cap(cB)} waves are <b>${nmB} nm</b>. How much <i>longer</i> is ${cA}?`,
+        options: numOptions(diff, (n) => `${fmtNum(n)} nm`),
+        explain: `${nmA} − ${nmB} = ${diff} nm. Every color you see is just a different wavelength of light.`,
+      };
+    },
+  },
+  {
+    id: "sound", emoji: "🎵", name: "Octave Ocean", region: "Sound waves", skill: "Multiplication",
+    color: "#4ade80", wavePx: 120,
+    fact: "Sound is a wave in air. Going up one octave on a piano exactly doubles the frequency — math you can hear!",
+    gen(tier) {
+      if (tier === 0) {
+        const beats = ri(2, 5), secs = ri(2, 5);
+        return {
+          text: `A drum beats <b>${beats}</b> times every second. How many beats in <b>${secs}</b> seconds?`,
+          options: numOptions(beats * secs),
+          explain: `${beats} × ${secs} = ${beats * secs}. Beats-per-second is a frequency — musicians call it tempo, scientists call it hertz (Hz)!`,
+        };
+      }
+      if (tier === 1 || Math.random() < 0.5) {
+        const [note, f] = pick(NOTES);
+        return {
+          text: `The note <b>${note}</b> vibrates at <b>${f} Hz</b>. One octave up <b>doubles</b> the frequency. What's the new frequency?`,
+          tone: [f, f * 2],
+          options: numOptions(f * 2, (n) => `${fmtNum(n)} Hz`),
+          explain: `${f} × 2 = ${f * 2} Hz. Tap ▶ to hear both — your ears already knew they belong together!`,
+        };
+      }
+      const [note, f] = pick(NOTES.slice(0, 3));
+      return {
+        text: `<b>${note}</b> is <b>${f} Hz</b>. Jump up <b>two octaves</b> (double it, then double again). New frequency?`,
+        tone: [f, f * 4],
+        options: numOptions(f * 4, (n) => `${fmtNum(n)} Hz`),
+        explain: `${f} × 2 × 2 = ${f * 4} Hz. Two octaves = ×4. Ten octaves would be ×1024 — powers of two grow fast!`,
+      };
+    },
+  },
+  {
+    id: "ir", emoji: "🔥", name: "Infrared Falls", region: "Infrared", skill: "Division",
+    color: "#ff5d73", wavePx: 150,
+    fact: "You glow in infrared right now! Night-vision cameras see the heat waves your body radiates.",
+    gen(tier) {
+      if (tier === 0) {
+        const b = ri(2, 6), q = ri(2, 9), a = b * q;
+        return {
+          text: `<b>${a}</b> wave crests roll by in <b>${b}</b> seconds. How many crests <i>per second</i>? (That's the frequency!)`,
+          options: numOptions(q, (n) => `${fmtNum(n)} Hz`),
+          explain: `${a} ÷ ${b} = ${q} crests per second = ${q} Hz. Frequency just means "how often".`,
+        };
+      }
+      const f = pick(tier === 1 ? [10, 15, 25, 30, 50] : [60, 75, 100, 150]);
+      const lam = 300 / f;
+      return {
+        text: `A wave travels <b>300 m</b> every second and vibrates <b>${f}</b> times per second.<br>wavelength = speed ÷ frequency = ?`,
+        options: numOptions(lam, (n) => `${fmtNum(n)} m`),
+        explain: `300 ÷ ${f} = ${fmtNum(lam)} m. Speed ÷ frequency = wavelength — the one formula that rules every wave in this game.`,
+      };
+    },
+  },
+  {
+    id: "micro", emoji: "📡", name: "Microwave Mesa", region: "Microwaves", skill: "Powers of ten",
+    color: "#38bdf8", wavePx: 190,
+    fact: "Your microwave oven and your Wi-Fi both use waves near 2.4 GHz — about 12 cm long. That's why the oven door has a metal mesh: the holes are too small for the waves to escape!",
+    gen(tier) {
+      if (tier === 0) {
+        const n = ri(2, 9), mult = pick([10, 100]);
+        return {
+          text: `Zooming across sizes: 1 cm = <b>10</b> mm, and 1 dm = <b>100</b> mm.<br>So <b>${n} ${mult === 10 ? "cm" : "dm"}</b> = ? mm`,
+          options: numOptions(n * mult, (n2) => `${fmtNum(n2)} mm`),
+          explain: `${n} × ${mult} = ${fmtNum(n * mult)}. Scientists measure waves from kilometers to nanometers — powers of ten are the ladder between them.`,
+        };
+      }
+      if (tier === 1) {
+        const g = pick([1, 2, 3, 5, 2.4, 2.45]);
+        return {
+          text: `1 GHz = 1,000 MHz. A microwave signal at <b>${g} GHz</b> = ? MHz`,
+          options: numOptions(Math.round(g * 1000), (n) => `${fmtNum(n)} MHz`),
+          explain: `${g} × 1,000 = ${fmtNum(g * 1000)} MHz. kilo → mega → giga: each step up is ×1,000.`,
+        };
+      }
+      const a = ri(1, 5), b = ri(1, 5);
+      return {
+        text: `10<sup>${a}</sup> × 10<sup>${b}</sup> = 10<sup> ? </sup>`,
+        options: numOptions(a + b, (n) => `10^${fmtNum(n)}`),
+        explain: `Multiplying powers of ten <i>adds</i> the exponents: ${a} + ${b} = ${a + b}. This trick is why scientific notation makes huge numbers easy.`,
+      };
+    },
+  },
+  {
+    id: "radio", emoji: "📻", name: "Radio Ridge", region: "Radio waves", skill: "Algebra: c = λ·f",
+    color: "#6366f1", wavePx: 240,
+    fact: "FM radio waves are about 3 meters long — the height of a basketball hoop. AM waves can be as long as three football fields, which is why they bend around hills.",
+    gen(tier) {
+      if (tier === 0) {
+        const [lam, f] = pick(RADIO.slice(1, 8));
+        return {
+          text: `Radio secret: wavelength (m) = <b>300 ÷ frequency (MHz)</b>.<br>A station broadcasts at <b>${f} MHz</b>. How long are its waves?`,
+          options: numOptions(lam, (n) => `${fmtNum(n)} m`),
+          explain: `300 ÷ ${f} = ${lam} m. This is c = λf rearranged, with light speed (300,000,000 m/s) and MHz canceling into a tidy 300.`,
+        };
+      }
+      if (tier === 1) {
+        const [lam, f] = pick(RADIO);
+        return {
+          text: `λ = 300 ÷ f. A ham radio antenna works best at waves <b>${lam} m</b> long. What frequency (MHz) should you tune?`,
+          options: numOptions(f, (n) => `${fmtNum(n)} MHz`),
+          explain: `Rearrange: f = 300 ÷ λ = 300 ÷ ${lam} = ${f} MHz. Antenna length is usually about half the wavelength — radio is applied algebra!`,
+        };
+      }
+      return pick([
+        {
+          text: `If a station's frequency <b>triples</b>, its wavelength becomes…`,
+          options: labelOptions("⅓ as long", ["3× as long", "the same", "9× as long"]),
+          explain: `λ = c ÷ f, so tripling f cuts λ to one third. Frequency and wavelength are locked in a see-saw: one up, the other down.`,
+        },
+        {
+          text: `Two stations: A at <b>100 MHz</b>, B at <b>50 MHz</b>. Whose waves are longer, and how long are they?`,
+          options: labelOptions("B — 6 m", ["A — 6 m", "B — 3 m", "A — 1.5 m"]),
+          explain: `Lower frequency = longer waves. B: 300 ÷ 50 = 6 m; A: 300 ÷ 100 = 3 m.`,
+        },
+      ]);
+    },
+  },
+  {
+    id: "xray", emoji: "🩻", name: "X-ray Peaks", region: "X-rays", skill: "Derivatives",
+    color: "#a78bfa", wavePx: 46,
+    fact: "X-ray wavelengths are about the size of atoms — that's how scientists first photographed the structure of DNA.",
+    gen(tier) {
+      if (tier === 0) {
+        return pick([
+          (() => { const a = ri(2, 9); return {
+            text: `A wave crest moves along: position x(t) = <b>${a}t</b>.<br>Velocity = the derivative dx/dt = ?`,
+            options: labelOptions(`${a}`, [`${a}t`, `0`, `${a + 1}`]),
+            explain: `d/dt (${a}t) = ${a}. A derivative asks "how fast is this changing?" — steady motion means constant velocity.`,
+          };})(),
+          (() => { const n = ri(2, 4); return {
+            text: `Power rule time! d/dt ( t<sup>${n}</sup> ) = ?`,
+            options: labelOptions(`${n}t${supPow(n - 1)}`, [`t${supPow(n - 1)}`, `${n}t${supPow(n)}`, `${n + 1}t${supPow(n)}`]),
+            explain: `Bring the power down, drop it by one: d/dt tⁿ = n·tⁿ⁻¹. Here: ${n}t${supPow(n - 1)}.`,
+          };})(),
+        ]);
+      }
+      if (tier === 1) {
+        const k = ri(2, 6);
+        return Math.random() < 0.5 ? {
+          text: `The wave y = <b>sin(${k}t)</b> wiggles fast. dy/dt = ?`,
+          options: labelOptions(`${k}cos(${k}t)`, [`cos(${k}t)`, `−${k}cos(${k}t)`, `${k}sin(${k}t)`]),
+          explain: `Chain rule: d/dt sin(${k}t) = ${k}·cos(${k}t). The ${k} pops out front — faster waves change ${k}× faster.`,
+        } : {
+          text: `d/dt ( cos(${k}t) ) = ?`,
+          options: labelOptions(`−${k}sin(${k}t)`, [`${k}sin(${k}t)`, `−sin(${k}t)`, `${k}cos(${k}t)`]),
+          explain: `d/dt cos(${k}t) = −${k}·sin(${k}t). Sine and cosine chase each other forever — that's what makes waves wave.`,
+        };
+      }
+      const A = ri(2, 5), w = ri(2, 6);
+      return {
+        text: `A light wave: y = <b>${A}sin(${w}t)</b>. Its rate of change dy/dt = ?`,
+        options: labelOptions(`${A * w}cos(${w}t)`, [`${A}cos(${w}t)`, `${A * w}sin(${w}t)`, `${A + w}cos(${w}t)`]),
+        explain: `${A} × ${w} = ${A * w}, so dy/dt = ${A * w}cos(${w}t). Higher frequency ⇒ steeper slopes ⇒ more energy. That's the deep reason gamma rays out-punch radio waves!`,
+      };
+    },
+  },
+  {
+    id: "gamma", emoji: "☢️", name: "Gamma Summit", region: "Gamma rays", skill: "Integrals",
+    color: "#f472b6", wavePx: 26,
+    fact: "Gamma rays have the shortest wavelengths and highest energy of all light. Astronomers watch for gamma-ray bursts — the brightest explosions in the universe.",
+    gen(tier) {
+      if (tier === 0) {
+        return pick([
+          (() => { const a = ri(2, 8); return {
+            text: `Energy flows in at a steady <b>${a}</b> joules per second. Total energy = area under the graph:<br>∫ ${a} dt over <b>0 → 4</b> seconds = ?`,
+            options: numOptions(a * 4, (n) => `${fmtNum(n)} J`),
+            explain: `A constant rate is a rectangle: ${a} × 4 = ${a * 4} J. Integrals are just clever area-finding.`,
+          };})(),
+          (() => { const n = ri(1, 3); return {
+            text: `Reverse the power rule: ∫ t<sup>${n}</sup> dt = ?`,
+            options: labelOptions(`t${supPow(n + 1)}⁄${n + 1} + C`, [`${n}t${supPow(n - 1)} + C`, `t${supPow(n)} + C`, `t${supPow(n + 1)} + C`]),
+            explain: `Raise the power by one, divide by the new power: t${supPow(n + 1)}/${n + 1} + C. Integration undoes differentiation.`,
+          };})(),
+        ]);
+      }
+      if (tier === 1) {
+        const k = ri(2, 5);
+        return Math.random() < 0.5 ? {
+          text: `∫ cos(${k}t) dt = ?`,
+          options: labelOptions(`sin(${k}t)⁄${k} + C`, [`${k}sin(${k}t) + C`, `−sin(${k}t)⁄${k} + C`, `cos(${k}t)⁄${k} + C`]),
+          explain: `The chain rule in reverse: divide by ${k}. Check it by differentiating — you land right back on cos(${k}t).`,
+        } : {
+          text: `∫ sin(${k}t) dt = ?`,
+          options: labelOptions(`−cos(${k}t)⁄${k} + C`, [`cos(${k}t)⁄${k} + C`, `−${k}cos(${k}t) + C`, `sin(${k}t)⁄${k} + C`]),
+          explain: `∫ sin = −cos, then divide by ${k}: −cos(${k}t)/${k} + C.`,
+        };
+      }
+      return pick([
+        {
+          text: `The area under one arch of a sine wave:<br>∫ sin(t) dt from <b>0 → π</b> = ?`,
+          options: labelOptions("2", ["0", "π", "1"]),
+          explain: `[−cos t] from 0 to π = (−(−1)) − (−1) = 2. A whole cycle (0 → 2π) gives 0 — the ups and downs cancel exactly. This is why AC power needs RMS math!`,
+        },
+        (() => { const a = ri(2, 4); return {
+          text: `Total energy delivered: ∫ ${a * 3}t<sup>2</sup> dt from <b>0 → 2</b> = ?`,
+          options: numOptions(a * 8, (n) => `${fmtNum(n)} J`),
+          explain: `∫ ${a * 3}t² dt = ${a}t³. At t=2: ${a}×8 = ${a * 8}. You just integrated a power curve — the same math that sizes solar panels and radiation doses.`,
+        };})(),
+      ]);
+    },
+  },
+];
+
+const NM_HEX = { red: "#ff5252", orange: "#ff8c42", yellow: "#ffe74c", green: "#4ade80", blue: "#38bdf8", violet: "#a78bfa" };
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const SUPS = ["⁰", "¹", "²", "³", "⁴", "⁵", "⁶", "⁷", "⁸", "⁹"];
+function supPow(n) { return n === 1 ? "" : String(n).split("").map((d) => SUPS[+d]).join(""); }
+
+/* =====================================================================
+   Game state & flow
+   ===================================================================== */
+const MASTERY_GOAL = 100;
+let current = null;      // active band index
+let streak = 0;
+let answered = false;
+
+function masteryOf(i) { return save.mastery[BANDS[i].id] || 0; }
+function tierOf(m) { return m < 40 ? 0 : m < 75 ? 1 : 2; }
+
+/* ---------- map screen ---------- */
+function renderMap() {
+  const list = $("bandList");
+  list.innerHTML = "";
+  const currentIdx = Math.min(save.unlocked, BANDS.length) - 1;
+  BANDS.forEach((b, i) => {
+    const m = masteryOf(i);
+    const locked = i >= save.unlocked;
+    const mastered = m >= MASTERY_GOAL;
+    const card = document.createElement("div");
+    card.className = "band-card" + (locked ? " locked" : "") + (i === currentIdx && !mastered ? " current" : "");
+    card.innerHTML = `
+      <div class="band-emoji" style="box-shadow: inset 0 0 0 2px ${locked ? "transparent" : b.color}55">${b.emoji}</div>
+      <div class="band-info">
+        <h3>${b.name} <span style="color:${b.color};font-size:12px">· ${b.region}</span></h3>
+        <div class="band-skill">${b.skill}</div>
+        <div class="band-meter"><div style="width:${Math.min(100, m)}%;background:${b.color}"></div></div>
+      </div>
+      <div class="band-state">${mastered ? "⭐" : locked ? "🔒" : "▶️"}</div>
+      <div class="band-fact">💡 ${b.fact}</div>`;
+    if (!locked) card.addEventListener("click", () => startBand(i));
+    list.appendChild(card);
+  });
+  const veil = $("spectrumVeil");
+  const masteredCount = BANDS.filter((_, i) => masteryOf(i) >= MASTERY_GOAL).length;
+  veil.style.left = (masteredCount / BANDS.length) * 100 + "%";
+  const cb = $("continueBtn");
+  const target = BANDS[currentIdx];
+  cb.textContent = masteredCount === BANDS.length ? "🏆 You mastered the whole spectrum! Free play ▶" : `▶ Continue: ${target.emoji} ${target.name}`;
+  cb.onclick = () => startBand(currentIdx);
+  $("mapStats").innerHTML =
+    `<span>⭐ ${fmtNum(save.score)} points</span><span>⚡ ${save.sparks} sparks</span><span>🔥 best streak ${save.bestStreak}</span>`;
+}
+
+/* ---------- game screen ---------- */
+function startBand(i) {
+  current = i;
+  streak = 0;
+  $("mapScreen").classList.add("hidden");
+  $("gameScreen").classList.remove("hidden");
+  const b = BANDS[i];
+  $("gameBandName").textContent = `${b.emoji} ${b.name}`;
+  updateHud();
+  nextQuestion();
+  startWave();
+}
+function backToMap() {
+  stopWave();
+  $("gameScreen").classList.add("hidden");
+  $("mapScreen").classList.remove("hidden");
+  renderMap();
+}
+$("backBtn").addEventListener("click", backToMap);
+
+function updateHud() {
+  const m = Math.min(100, masteryOf(current));
+  $("masteryFill").style.width = m + "%";
+  $("masteryFill").style.background = BANDS[current].color;
+  $("masteryPct").textContent = Math.round(m) + "%";
+  $("streakLabel").textContent = streak >= 2 ? `🔥 ${streak}` : "";
+  $("scoreLabel").innerHTML = `⭐ ${fmtNum(save.score)} &nbsp;⚡ ${save.sparks}`;
+  const ff = $("ffBtn");
+  if (ff) ff.disabled = answered || save.sparks < 1 || ffUsed;
+}
+
+let q = null;
+let ffUsed = false;     // 50/50 already spent on this question
+let pendingRush = false; // Photon Rush queued for after this question
+
+function nextQuestion() {
+  answered = false;
+  ffUsed = false;
+  const b = BANDS[current];
+  q = b.gen(tierOf(masteryOf(current)));
+  $("qVisual").innerHTML = q.visual || "";
+  $("qText").innerHTML = q.text;
+  const toneWrap = $("qTone");
+  toneWrap.innerHTML = "";
+  if (q.tone) {
+    const btn = document.createElement("button");
+    btn.className = "tone-btn";
+    btn.innerHTML = "🔊 Hear the notes";
+    btn.addEventListener("click", () => { tone(q.tone[0], 0.5); tone(q.tone[1], 0.6, 0.6); });
+    toneWrap.appendChild(btn);
+  }
+  $("feedback").innerHTML = "";
+  const ans = $("answers");
+  ans.innerHTML = "";
+  q.options.forEach((o) => {
+    const btn = document.createElement("button");
+    btn.className = "answer-btn";
+    btn.innerHTML = o.swatch ? `<span class="mini-swatch" style="background:${o.swatch}"></span>${o.label}` : o.label;
+    btn.addEventListener("click", () => choose(btn, o));
+    ans.appendChild(btn);
+  });
+  document.querySelectorAll(".power-row").forEach((r) => r.remove());
+  const fbRow = document.createElement("div");
+  fbRow.className = "power-row";
+  fbRow.innerHTML = `<button class="power-btn" id="ffBtn" title="Spend 1 spark to remove two wrong answers">⚡ 50/50 — melt 2 wrong answers</button>`;
+  ans.after(fbRow);
+  $("ffBtn").addEventListener("click", fiftyFifty);
+  updateHud();
+}
+
+function fiftyFifty() {
+  if (answered || ffUsed || save.sparks < 1) return;
+  ffUsed = true;
+  save.sparks--;
+  persist();
+  tone(880, 0.15); tone(1320, 0.2, 0.1);
+  const buttons = Array.from($("answers").children);
+  const wrongs = shuffle(buttons.map((b2, i) => (q.options[i].correct ? -1 : i)).filter((i) => i >= 0)).slice(0, 2);
+  wrongs.forEach((i) => {
+    buttons[i].style.transition = "opacity .5s, transform .5s";
+    buttons[i].style.opacity = "0.12"; buttons[i].style.transform = "scale(.9)";
+    buttons[i].disabled = true;
+  });
+  updateHud();
+}
+
+function floatPopup(el, text) {
+  const r = el.getBoundingClientRect();
+  const s = document.createElement("span");
+  s.className = "float-pop";
+  s.textContent = text;
+  s.style.left = r.left + r.width / 2 - 20 + "px";
+  s.style.top = r.top - 6 + "px";
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 1200);
+}
+
+function choose(btn, opt) {
+  if (answered) return;
+  answered = true;
+  const buttons = Array.from($("answers").children);
+  buttons.forEach((b2) => { b2.disabled = true; });
+  const b = BANDS[current];
+  const id = b.id;
+  const fb = $("feedback");
+  if (opt.correct) {
+    btn.classList.add("correct");
+    streak++;
+    save.bestStreak = Math.max(save.bestStreak, streak);
+    const combo = Math.min(streak, 5);
+    const pts = 10 * combo;
+    save.score += pts;
+    floatPopup(btn, combo > 1 ? `+${pts} ⭐ ×${combo}` : `+${pts} ⭐`);
+    if (streak % 3 === 0) { save.sparks++; setTimeout(() => floatPopup($("streakLabel"), "+1 ⚡"), 350); }
+    const gain = 12 + 2 * Math.min(Math.max(streak - 1, 0), 4);
+    const before = masteryOf(current);
+    save.mastery[id] = Math.min(MASTERY_GOAL, before + gain);
+    persist();
+    sfxCorrect();
+    confettiBurst(btn);
+    const crossedGoal = masteryOf(current) >= MASTERY_GOAL && before < MASTERY_GOAL;
+    pendingRush = !crossedGoal && [25, 50, 75].some((t) => before < t && masteryOf(current) >= t);
+    fb.innerHTML = `<div class="verdict good">${pick(["Nice! ✨", "Boom! 💥", "Wave rider! 🌊", "Exactly right! 🎯", "Glowing! 🌟"])}${streak >= 3 ? ` &nbsp;🔥×${combo} combo!` : ""}</div>
+                    <div class="explain">💡 ${q.explain || ""}</div>
+                    ${crossedGoal ? "" : `<button class="next-btn" id="nextBtn">${pendingRush ? "⚡ Photon Rush! ▶" : "Next ▶"}</button>`}`;
+    updateHud();
+    if (crossedGoal) setTimeout(() => bandMastered(), 900);
+  } else {
+    btn.classList.add("wrong");
+    buttons.forEach((b2, i2) => { if (q.options[i2].correct) b2.classList.add("correct"); });
+    streak = 0;
+    save.mastery[id] = Math.max(0, masteryOf(current) - 15);
+    persist();
+    sfxWrong();
+    $("qcard").classList.remove("shake"); void $("qcard").offsetWidth; $("qcard").classList.add("shake");
+    fb.innerHTML = `<div class="verdict bad">Not quite — see the green one?</div>
+                    <div class="explain">💡 ${q.explain || ""}</div>
+                    <button class="next-btn" id="nextBtn">Next ▶</button>`;
+    updateHud();
+  }
+  const nb = $("nextBtn");
+  if (nb) nb.addEventListener("click", advance);
+}
+
+function advance() {
+  if (pendingRush) { pendingRush = false; photonRush(); }
+  else nextQuestion();
+}
+
+/* Enter / Space advance when a Next button is showing. */
+addEventListener("keydown", (e) => {
+  if ((e.key === "Enter" || e.key === " ") && $("nextBtn") && !document.querySelector(".overlay")) {
+    e.preventDefault();
+    advance();
+  }
+});
+
+/* ---------- Photon Rush mini-game ---------- */
+function photonRush() {
+  const [tName, tHex] = PHOTON_COLORS[ri(0, PHOTON_COLORS.length - 1)];
+  const DURATION = 12000;
+  const ov = document.createElement("div");
+  ov.className = "overlay";
+  ov.innerHTML = `<div class="overlay-card" style="max-width:520px">
+      <h2 style="margin-top:0">⚡ Photon Rush!</h2>
+      <p>Tap only the <b style="color:${tHex}">${tName}</b> photons! Each catch = ⭐, every 4 catches = ⚡</p>
+      <canvas class="rush-canvas" id="rushCv"></canvas>
+      <div class="rush-timer"><div id="rushTimer" style="width:100%"></div></div>
+      <div class="rush-haul" id="rushHaul">Caught: 0</div>
+      <div class="overlay-actions"><button class="btn-ghost" id="rushSkip">Skip ▶</button></div>
+    </div>`;
+  document.body.appendChild(ov);
+  const cv = ov.querySelector("#rushCv"), ctx = cv.getContext("2d");
+  let photons = [], caught = 0, raf = null, spawnTimer = 0, done = false;
+  const start = performance.now();
+  let last = start;
+
+  function finish() {
+    if (done) return;
+    done = true;
+    cancelAnimationFrame(raf);
+    const ptsWon = caught * 15, sparksWon = Math.floor(caught / 4);
+    save.score += ptsWon;
+    save.sparks += sparksWon;
+    persist();
+    updateHud();
+    if (caught > 0) sfxMaster();
+    ov.querySelector(".overlay-card").innerHTML = `
+      <div class="big-emoji">${caught >= 8 ? "🌟" : caught >= 4 ? "✨" : "💫"}</div>
+      <h2>${caught} ${tName} photon${caught === 1 ? "" : "s"} caught!</h2>
+      <p>${caught === 0 ? "Slippery little things! You'll get 'em next time." : `<b>+${fmtNum(ptsWon)} ⭐</b>${sparksWon ? ` &nbsp;·&nbsp; <b>+${sparksWon} ⚡ spark${sparksWon === 1 ? "" : "s"}</b>` : ""}`}</p>
+      <div class="overlay-actions"><button class="continue-btn" style="width:auto;margin:0;padding:12px 26px" id="rushDone">Keep climbing ▶</button></div>`;
+    ov.querySelector("#rushDone").addEventListener("click", () => { ov.remove(); nextQuestion(); });
+  }
+
+  function frame(now) {
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== w * devicePixelRatio) { cv.width = w * devicePixelRatio; cv.height = h * devicePixelRatio; }
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    const dt = Math.min(50, now - last); last = now;
+    const elapsed = now - start;
+    ov.querySelector("#rushTimer").style.width = Math.max(0, 100 - (elapsed / DURATION) * 100) + "%";
+    if (elapsed >= DURATION) { finish(); return; }
+    // spawn — a touch faster as time runs out
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      spawnTimer = 460 - (elapsed / DURATION) * 200;
+      const [n, hex] = PHOTON_COLORS[ri(0, PHOTON_COLORS.length - 1)];
+      photons.push({ x: 20 + Math.random() * (w - 40), y: -14, vy: 0.05 + Math.random() * 0.04, ph: Math.random() * 6, name: n, hex, r: 13, dead: 0 });
+    }
+    ctx.clearRect(0, 0, w, h);
+    photons = photons.filter((p) => p.y < h + 20 && p.dead < 12);
+    for (const p of photons) {
+      if (p.dead) { p.dead++; }
+      p.y += p.vy * dt;
+      const wob = Math.sin(p.y / 26 + p.ph) * 14; // photons surf their own little wave
+      ctx.beginPath();
+      ctx.arc(p.x + wob, p.y, p.dead ? p.r * (1 + p.dead / 6) : p.r, 0, Math.PI * 2);
+      ctx.fillStyle = p.dead ? p.hex + "22" : p.hex;
+      ctx.shadowColor = p.hex; ctx.shadowBlur = p.dead ? 0 : 14;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    raf = requestAnimationFrame(frame);
+  }
+
+  cv.addEventListener("pointerdown", (e) => {
+    if (done) return;
+    const rect = cv.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top;
+    let best = null, bestD = 30;
+    for (const p of photons) {
+      if (p.dead) continue;
+      const wob = Math.sin(p.y / 26 + p.ph) * 14;
+      const d = Math.hypot(p.x + wob - x, p.y - y);
+      if (d < bestD) { best = p; bestD = d; }
+    }
+    if (!best) return;
+    if (best.name === tName) {
+      photons = photons.filter((p) => p !== best);
+      caught++;
+      ov.querySelector("#rushHaul").textContent = `Caught: ${caught}`;
+      tone(520 + caught * 60, 0.12);
+      spawnConfetti(e.clientX, e.clientY, 10, 0.8);
+    } else {
+      best.dead = 1; // wrong color fizzles away
+      tone(140, 0.15, 0, "triangle", 0.07);
+    }
+  });
+  ov.querySelector("#rushSkip").addEventListener("click", finish);
+  raf = requestAnimationFrame(frame);
+}
+
+function bandMastered() {
+  sfxMaster();
+  bigConfetti();
+  const b = BANDS[current];
+  const isLast = current === BANDS.length - 1;
+  const newUnlock = current + 1 >= save.unlocked && !isLast;
+  if (newUnlock) { save.unlocked = current + 2; persist(); }
+  const next = BANDS[current + 1];
+  const ov = document.createElement("div");
+  ov.className = "overlay";
+  ov.innerHTML = `<div class="overlay-card">
+      <div class="big-emoji">${b.emoji}⭐</div>
+      <h2>${b.name} mastered!</h2>
+      <p>${isLast
+        ? "You climbed the ENTIRE spectrum — from rainbow addition to gamma-ray integrals. From 5 to 45, that's a wizard-level run. 🏆"
+        : `You've unlocked <b>${next.emoji} ${next.name}</b> — ${next.region.toLowerCase()}, powered by ${next.skill.toLowerCase()}.`}</p>
+      <p style="margin-top:8px">💡 ${b.fact}</p>
+      <div class="overlay-actions">
+        ${isLast ? "" : `<button class="continue-btn" style="width:auto;margin:0;padding:12px 22px" id="ovNext">Onward ${next.emoji} ▶</button>`}
+        <button class="btn-ghost" id="ovMap">🗺 Map</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  const nb = ov.querySelector("#ovNext");
+  if (nb) nb.addEventListener("click", () => { close(); startBand(current + 1); });
+  ov.querySelector("#ovMap").addEventListener("click", () => { close(); backToMap(); });
+}
+
+/* ---------- ambient wave canvas ---------- */
+let waveRAF = null, wavePhase = 0;
+function startWave() {
+  const cv = $("waveCanvas"), ctx = cv.getContext("2d");
+  const draw = () => {
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (cv.width !== w * devicePixelRatio) { cv.width = w * devicePixelRatio; cv.height = h * devicePixelRatio; }
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    const b = BANDS[current];
+    wavePhase += 0.045;
+    for (let layer = 0; layer < 3; layer++) {
+      ctx.beginPath();
+      const amp = h * 0.28 - layer * 6;
+      const lambda = b.wavePx * (1 + layer * 0.35);
+      for (let x = 0; x <= w; x += 2) {
+        const y = h / 2 + Math.sin((x / lambda) * Math.PI * 2 + wavePhase * (1 + layer * 0.3)) * amp;
+        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = b.color + (layer === 0 ? "ee" : layer === 1 ? "66" : "33");
+      ctx.lineWidth = layer === 0 ? 2.5 : 1.5;
+      ctx.stroke();
+    }
+    waveRAF = requestAnimationFrame(draw);
+  };
+  stopWave();
+  draw();
+}
+function stopWave() { if (waveRAF) cancelAnimationFrame(waveRAF); waveRAF = null; }
+
+/* ---------- confetti ---------- */
+const confCv = $("confetti"), confCtx = confCv.getContext("2d");
+let confetti = [], confRAF = null;
+function sizeConfetti() { confCv.width = innerWidth * devicePixelRatio; confCv.height = innerHeight * devicePixelRatio; confCtx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0); }
+addEventListener("resize", sizeConfetti); sizeConfetti();
+const CONF_COLORS = ["#ff5252", "#ff8c42", "#ffe74c", "#4ade80", "#38bdf8", "#a78bfa", "#f472b6"];
+function spawnConfetti(x, y, n, spread) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const v = (2 + Math.random() * 4) * spread;
+    confetti.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 3, r: 3 + Math.random() * 4, c: pick(CONF_COLORS), life: 60 + Math.random() * 30, rot: Math.random() * Math.PI });
+  }
+  if (!confRAF) confTick();
+}
+function confTick() {
+  confCtx.clearRect(0, 0, innerWidth, innerHeight);
+  confetti = confetti.filter((p) => p.life > 0);
+  for (const p of confetti) {
+    p.x += p.vx; p.y += p.vy; p.vy += 0.18; p.life--; p.rot += 0.1;
+    confCtx.save();
+    confCtx.translate(p.x, p.y); confCtx.rotate(p.rot);
+    confCtx.globalAlpha = Math.min(1, p.life / 30);
+    confCtx.fillStyle = p.c;
+    confCtx.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 0.7);
+    confCtx.restore();
+  }
+  confRAF = confetti.length ? requestAnimationFrame(confTick) : null;
+}
+function confettiBurst(el) {
+  const r = el.getBoundingClientRect();
+  spawnConfetti(r.left + r.width / 2, r.top + r.height / 2, 24, 1);
+}
+function bigConfetti() {
+  spawnConfetti(innerWidth / 2, innerHeight * 0.3, 120, 2);
+  setTimeout(() => spawnConfetti(innerWidth * 0.25, innerHeight * 0.4, 60, 1.5), 250);
+  setTimeout(() => spawnConfetti(innerWidth * 0.75, innerHeight * 0.4, 60, 1.5), 500);
+}
+
+/* ---------- reset ---------- */
+$("resetBtn").addEventListener("click", () => {
+  if (confirm("Erase all progress and start from Rainbow Valley?")) {
+    save = { unlocked: 1, mastery: {}, bestStreak: 0, score: 0, sparks: 0 };
+    persist();
+    renderMap();
+  }
+});
+
+renderMap();
+</script>
+</body>
+</html>
