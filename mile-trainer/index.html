@@ -1,0 +1,1055 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mile Quest — 10:00 → 6:00</title>
+<style>
+  :root{
+    --paper:#faf3e3; --ink:#1c1b1a;
+    --ground:#151034; --panel:#1f1946; --panel2:#2a2258;
+    --pink:#ff2e93; --cyan:#22e3f5; --lime:#b9f135; --amber:#ffc93c;
+    --text:#f3efff; --dim:#a99fd6;
+    --hand:"Comic Sans MS","Chalkboard SE","Comic Neue",cursive;
+    --body:ui-rounded,"Hiragino Maru Gothic ProN",Verdana,system-ui,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --wobbly:255px 18px 225px 18px/18px 225px 18px 255px;
+    --wobbly2:18px 225px 18px 255px/255px 18px 225px 18px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--ground);color:var(--text);font-family:var(--body);min-height:100vh;overflow-x:hidden}
+  button{font-family:var(--hand);cursor:pointer}
+  h1,h2,h3,.hand{font-family:var(--hand)}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+  /* ======= INTRO (xkcd paper world) ======= */
+  #intro{position:fixed;inset:0;background:var(--paper);color:var(--ink);z-index:50;
+    overflow-y:auto;display:flex;flex-direction:column;align-items:center;padding:24px 16px 48px}
+  #intro.gone{display:none}
+  #intro h1{font-size:clamp(2.2rem,7vw,4rem);margin:.2em 0 0;letter-spacing:2px;text-wrap:balance}
+  #intro .sub{font-family:var(--hand);font-size:clamp(1rem,2.6vw,1.3rem);margin:4px 0 18px;text-align:center}
+  #introComic{width:min(920px,100%);height:auto;display:block}
+  #intro .startRow{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:center;margin-top:22px}
+  #intro label{font-family:var(--hand);font-size:1.05rem}
+  #baselineInput{font-family:var(--mono);font-size:1.3rem;width:6ch;text-align:center;background:transparent;
+    color:var(--ink);border:2.5px solid var(--ink);border-radius:var(--wobbly);padding:6px 4px}
+  #startBtn{font-size:1.35rem;padding:12px 30px;background:var(--ink);color:var(--paper);
+    border:3px solid var(--ink);border-radius:var(--wobbly);transition:transform .1s}
+  #startBtn:hover{transform:rotate(-1.5deg) scale(1.04)}
+  #intro .fine{font-family:var(--hand);font-size:.85rem;opacity:.65;margin-top:20px;max-width:52ch;text-align:center}
+
+  /* ======= APP SHELL ======= */
+  #app{display:none;max-width:980px;margin:0 auto;padding:14px 14px 90px}
+  #app.on{display:block}
+  #hud{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--panel);
+    border:3px solid var(--pink);border-radius:var(--wobbly);padding:12px 16px;margin-bottom:14px}
+  #hudAvatar{width:64px;height:64px;flex:0 0 auto}
+  #hud .lvlName{font-family:var(--hand);font-size:1.15rem;color:var(--amber)}
+  #hud .lvlNum{color:var(--dim);font-size:.8rem;letter-spacing:1.5px;text-transform:uppercase}
+  #xpWrap{flex:1 1 220px;min-width:180px}
+  #xpBar{height:18px;background:#0d0a26;border:2px solid var(--cyan);border-radius:12px;overflow:hidden}
+  #xpFill{height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--pink));transition:width .6s}
+  #xpText{font-size:.75rem;color:var(--dim);margin-top:3px}
+  #streakBox{text-align:center;font-family:var(--hand)}
+  #streakBox .flame{font-size:1.6rem;display:block;line-height:1}
+  #streakBox .n{color:var(--amber);font-size:1.1rem}
+
+  nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  nav button{flex:1 1 auto;font-size:1.02rem;padding:10px 6px;background:var(--panel);color:var(--dim);
+    border:2.5px solid var(--dim);border-radius:var(--wobbly2)}
+  nav button.act{background:var(--pink);border-color:var(--pink);color:#fff;transform:rotate(-1deg)}
+  nav button:not(.act):hover{color:var(--text);border-color:var(--cyan)}
+  nav button:focus-visible,#startBtn:focus-visible,.btn:focus-visible{outline:3px dashed var(--amber);outline-offset:2px}
+
+  .card{background:var(--panel);border:2.5px solid var(--panel2);border-radius:var(--wobbly);
+    padding:16px 18px;margin-bottom:14px}
+  .card.hot{border-color:var(--pink)}
+  .card.cool{border-color:var(--cyan)}
+  .card.go{border-color:var(--lime)}
+  .card h2{margin:0 0 8px;font-size:1.3rem;color:var(--cyan)}
+  .card h2 .tag{font-size:.7rem;letter-spacing:2px;color:var(--dim);font-family:var(--body);text-transform:uppercase;margin-left:8px}
+  .btn{font-size:1.05rem;padding:9px 20px;border-radius:var(--wobbly);border:2.5px solid;transition:transform .1s}
+  .btn:hover{transform:scale(1.05) rotate(-1deg)}
+  .btn.pink{background:var(--pink);border-color:var(--pink);color:#fff}
+  .btn.cyan{background:transparent;border-color:var(--cyan);color:var(--cyan)}
+  .btn.lime{background:var(--lime);border-color:var(--lime);color:#132}
+  .btn.ghost{background:transparent;border-color:var(--dim);color:var(--dim)}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+  .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+
+  .stat{background:var(--panel2);border-radius:14px;padding:10px 14px;text-align:center;flex:1 1 120px}
+  .stat .v{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:1.7rem;color:var(--lime)}
+  .stat .k{font-size:.72rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--dim)}
+  .stat.pinkv .v{color:var(--pink)} .stat.cyanv .v{color:var(--cyan)} .stat.ambv .v{color:var(--amber)}
+
+  canvas.fit{width:100%;height:auto;display:block;border-radius:12px}
+  #chartC{background:#0d0a26}
+
+  /* plan */
+  .weekCard{background:var(--panel);border:2.5px solid var(--panel2);border-radius:var(--wobbly2);margin-bottom:10px;overflow:hidden}
+  .weekCard.now{border-color:var(--lime)}
+  .weekCard.trial{border-color:var(--amber)}
+  .weekHead{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;font-family:var(--hand)}
+  .weekHead .wk{color:var(--cyan);font-size:1.05rem;white-space:nowrap}
+  .weekHead .ph{color:var(--dim);font-size:.85rem}
+  .weekHead .badgeNow{background:var(--lime);color:#132;border-radius:10px;padding:1px 8px;font-size:.75rem}
+  .weekHead .badgeTrial{background:var(--amber);color:#321;border-radius:10px;padding:1px 8px;font-size:.75rem}
+  .weekHead .done{margin-left:auto;color:var(--dim);font-size:.8rem;font-family:var(--mono)}
+  .sessions{display:none;padding:4px 14px 12px}
+  .weekCard.open .sessions{display:block}
+  .sess{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:12px;margin-bottom:6px;background:var(--panel2)}
+  .sess input[type=checkbox]{width:20px;height:20px;accent-color:var(--lime);margin-top:2px;cursor:pointer}
+  .sess .t{font-family:var(--hand);color:var(--amber)}
+  .sess.doneS{opacity:.55}
+  .sess .d{font-size:.88rem;color:var(--text)}
+  .sess .p{font-size:.8rem;color:var(--cyan);font-family:var(--mono)}
+
+  /* games */
+  .gameShell{background:#0d0a26;border:3px solid var(--cyan);border-radius:16px;padding:12px;text-align:center}
+  .gameShell canvas{touch-action:none;user-select:none;-webkit-user-select:none}
+  .bigScore{font-family:var(--mono);font-size:2rem;color:var(--lime)}
+  .gHint{color:var(--dim);font-size:.85rem;margin-top:6px}
+  .tapBtns{display:flex;gap:14px;justify-content:center;margin-top:10px}
+  .tapBtns button{font-size:1.6rem;padding:14px 34px;border-radius:var(--wobbly);border:3px solid var(--pink);
+    background:var(--panel);color:var(--pink)}
+  .tapBtns button:active{background:var(--pink);color:#fff;transform:scale(.95)}
+
+  /* log */
+  form.logF{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));align-items:end}
+  form.logF label{display:block;font-size:.8rem;color:var(--dim);letter-spacing:1px;text-transform:uppercase;margin-bottom:4px}
+  form.logF input,form.logF select{width:100%;font-family:var(--mono);font-size:1.05rem;background:#0d0a26;color:var(--text);
+    border:2px solid var(--panel2);border-radius:10px;padding:9px 10px}
+  form.logF input:focus,form.logF select:focus{border-color:var(--cyan);outline:none}
+  .runRow{display:flex;gap:12px;align-items:baseline;padding:8px 10px;border-radius:10px;background:var(--panel2);margin-bottom:6px;font-size:.92rem}
+  .runRow .rd{color:var(--dim);font-family:var(--mono);font-size:.8rem;white-space:nowrap}
+  .runRow .rt{color:var(--amber);font-family:var(--hand)}
+  .runRow .rx{margin-left:auto;color:var(--lime);font-family:var(--mono);white-space:nowrap}
+
+  /* badges */
+  #badgeGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
+  .bdg{background:var(--panel2);border-radius:14px;padding:10px;text-align:center;border:2px solid transparent}
+  .bdg .ic{font-size:1.8rem}
+  .bdg .bn{font-family:var(--hand);font-size:.85rem;margin-top:2px}
+  .bdg .bd{font-size:.68rem;color:var(--dim)}
+  .bdg.earned{border-color:var(--amber);box-shadow:0 0 12px #ffc93c44}
+  .bdg.locked{opacity:.35;filter:grayscale(1)}
+
+  /* future me */
+  #mantra{font-family:var(--hand);font-size:clamp(1.2rem,3.5vw,1.7rem);color:var(--amber);text-align:center;
+    padding:10px;text-wrap:balance;min-height:2.2em}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;background:var(--amber);color:#321;
+    font-family:var(--hand);font-size:1.05rem;padding:12px 22px;border-radius:var(--wobbly);z-index:80;
+    box-shadow:0 6px 24px #0008;animation:pop .35s}
+  @keyframes pop{from{transform:translateX(-50%) scale(.6);opacity:0}}
+  #confettiC{position:fixed;inset:0;pointer-events:none;z-index:70}
+  footer{color:var(--dim);font-size:.78rem;text-align:center;margin-top:26px;line-height:1.6}
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+
+</head>
+<body>
+<div id="intro">
+  <h1>MILE QUEST</h1>
+  <div class="sub">a 24-week adventure from a 10:00 mile to a 6:00 mile</div>
+  <svg id="introComic" viewBox="0 0 920 400" role="img" aria-label="Three-panel comic: a stick figure dreaming of a six minute mile, training up a hill, then crossing the finish line at 6:00"></svg>
+  <div class="startRow">
+    <label for="baselineInput">my mile today:</label>
+    <input id="baselineInput" value="10:00" inputmode="numeric" aria-label="current mile time, minutes:seconds">
+    <button id="startBtn">START MY QUEST →</button>
+  </div>
+  <div class="fine">* stick figure results not guaranteed. bodies are weird and wonderful — treat the plan as a game board, listen to yours, and see a coach or doctor if something hurts.</div>
+</div>
+
+<div id="app">
+  <div id="hud">
+    <svg id="hudAvatar" viewBox="0 0 64 64" aria-hidden="true"></svg>
+    <div>
+      <div class="lvlNum">LEVEL <span id="lvlNum" class="num">1</span></div>
+      <div class="lvlName" id="lvlName">Couch Comet</div>
+    </div>
+    <div id="xpWrap">
+      <div id="xpBar"><div id="xpFill"></div></div>
+      <div id="xpText" class="num"></div>
+    </div>
+    <div id="streakBox"><span class="flame" id="flameIc">🔥</span><span class="n num" id="streakN">0</span> day streak</div>
+  </div>
+
+  <nav>
+    <button data-tab="quest" class="act">⚡ Quest</button>
+    <button data-tab="plan">🗺️ Plan</button>
+    <button data-tab="games">🕹️ Games</button>
+    <button data-tab="log">✏️ Log</button>
+    <button data-tab="future">🔮 Future Me</button>
+  </nav>
+
+  <!-- QUEST -->
+  <section id="tab-quest">
+    <div class="card hot">
+      <h2 id="todayTitle">Today's mission</h2>
+      <div id="todayBody"></div>
+    </div>
+    <div class="row" style="margin-bottom:14px">
+      <div class="stat pinkv"><div class="v num" id="stCur">10:00</div><div class="k">projected mile</div></div>
+      <div class="stat cyanv"><div class="v num" id="stTarget">–</div><div class="k">this week's target</div></div>
+      <div class="stat"><div class="v num" id="stWeek">1/24</div><div class="k">week</div></div>
+      <div class="stat ambv"><div class="v num" id="stShaved">0:00</div><div class="k">seconds conquered</div></div>
+    </div>
+    <div class="card cool">
+      <h2>The road to 6:00 <span class="tag">time trials vs the quest curve</span></h2>
+      <canvas id="chartC" class="fit" width="920" height="360"></canvas>
+    </div>
+    <div class="card">
+      <h2>Trophy shelf <span class="tag" id="bdgCount"></span></h2>
+      <div id="badgeGrid"></div>
+    </div>
+  </section>
+
+  <!-- PLAN -->
+  <section id="tab-plan" hidden>
+    <div class="card go">
+      <h2>The 24-week map</h2>
+      <div style="color:var(--dim);font-size:.9rem;line-height:1.5">
+        Four missions a week. Check them off to earn <b style="color:var(--lime)">+50 XP</b> each.
+        Gold weeks are <b style="color:var(--amber)">time-trial weeks</b> — run one hard mile, log it, and watch your dot chase the curve.
+        Paces shown are computed from your latest trial.
+      </div>
+    </div>
+    <div id="planList"></div>
+  </section>
+
+  <!-- GAMES -->
+  <section id="tab-games" hidden>
+    <div class="grid2">
+      <div class="card cool">
+        <h2>🥁 Cadence Hero <span class="tag">high: <span id="chHigh" class="num">0</span>%</span></h2>
+        <div style="color:var(--dim);font-size:.88rem;margin-bottom:8px">Fast milers take ~180 steps/min. Tap <b>L / R</b> (or hold a rhythm on SPACE) and lock into the beat for 20 seconds. Train the legs, earn the XP.</div>
+        <div class="gameShell">
+          <canvas id="cadC" class="fit" width="640" height="240"></canvas>
+          <div class="bigScore"><span id="cadBpm">0</span> spm · acc <span id="cadAcc">–</span></div>
+          <div class="tapBtns">
+            <button id="tapL" aria-label="left foot">👟L</button>
+            <button id="tapR" aria-label="right foot">R👟</button>
+          </div>
+          <div style="margin-top:10px"><button class="btn cyan" id="cadStart">Start round</button></div>
+          <div class="gHint">SPACE also taps · alternate feet for a combo bonus</div>
+        </div>
+      </div>
+      <div class="card hot">
+        <h2>🏁 Interval Dash <span class="tag">high: <span id="idHigh" class="num">0</span>m</span></h2>
+        <div style="color:var(--dim);font-size:.88rem;margin-bottom:8px">Interval training, the video game. <b>Hold</b> SPACE (or press the track) to sprint through <b style="color:var(--lime)">green zones</b>, release to recover in blue ones. Burn out and you'll wobble. 45 seconds — how far can you go?</div>
+        <div class="gameShell">
+          <canvas id="dashC" class="fit" width="640" height="300"></canvas>
+          <div style="margin-top:10px"><button class="btn pink" id="dashStart">Start dash</button></div>
+          <div class="gHint">hold = sprint · release = recover · match the zones</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section id="tab-log" hidden>
+    <div class="card go">
+      <h2>Log a run <span class="tag">+XP, obviously</span></h2>
+      <form class="logF" id="logForm">
+        <div><label for="lgType">what was it</label>
+          <select id="lgType">
+            <option value="easy">Easy run</option>
+            <option value="intervals">Intervals / speed</option>
+            <option value="tempo">Tempo</option>
+            <option value="long">Long run</option>
+            <option value="trial">⏱ MILE TIME TRIAL</option>
+          </select></div>
+        <div><label for="lgMin">minutes out there</label><input id="lgMin" inputmode="numeric" placeholder="30"></div>
+        <div id="trialWrap" style="display:none"><label for="lgTrial">mile time (m:ss)</label><input id="lgTrial" placeholder="9:15"></div>
+        <div><label for="lgFeel">felt like</label>
+          <select id="lgFeel">
+            <option>😤 crushed it</option><option>🙂 solid</option><option>😮‍💨 survived</option><option>🫠 puddle mode</option>
+          </select></div>
+        <div><button class="btn lime" type="submit">Log it! ✅</button></div>
+      </form>
+    </div>
+    <div class="card">
+      <h2>Run history</h2>
+      <div id="runList"><div style="color:var(--dim)">Nothing yet. Your legend begins with run #1.</div></div>
+    </div>
+  </section>
+
+  <!-- FUTURE ME -->
+  <section id="tab-future" hidden>
+    <div class="card hot">
+      <h2>Race your future self</h2>
+      <div style="color:var(--dim);font-size:.9rem;margin-bottom:8px">
+        Top lane: you today (<span id="fmCur" class="num" style="color:var(--pink)">10:00</span> pace).
+        Bottom lane: <b style="color:var(--cyan)">Week-24 You</b> at 6:00 pace — cape included.
+        Every trial you log drags the top runner closer to the bottom one.
+      </div>
+      <div class="gameShell" style="border-color:var(--pink)">
+        <canvas id="raceC" class="fit" width="920" height="300"></canvas>
+        <div style="margin-top:10px"><button class="btn pink" id="raceBtn">▶ Run the race</button></div>
+      </div>
+    </div>
+    <div class="card cool">
+      <h2>Say it with me</h2>
+      <div id="mantra">"I am the kind of person who runs six-minute miles."</div>
+      <div style="text-align:center"><button class="btn cyan" id="mantraBtn">Another one 🔮</button></div>
+    </div>
+    <div class="card">
+      <h2>What's coming</h2>
+      <div style="color:var(--dim);font-size:.9rem;line-height:1.7">
+        📱 This is the website mock-up — v2 becomes a real app with <b style="color:var(--text)">push notifications</b> ("your rival, Future You, just ran. your move."), GPS-timed trials, and friend leaderboards.<br>
+        <button class="btn ghost" id="resetBtn" style="margin-top:10px;font-size:.85rem">reset all progress</button>
+        <button class="btn ghost" id="replayIntro" style="margin-top:10px;font-size:.85rem">replay intro comic</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>MILE QUEST v0.1 · handmade with wobbly lines · progress lives in this browser (localStorage)</footer>
+</div>
+<canvas id="confettiC"></canvas>
+
+<script>
+'use strict';
+/* ============================================================
+   MILE QUEST — 10:00 → 6:00 in 24 weeks
+   ============================================================ */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GOAL=360, WEEKS=24;
+
+/* ---------- tiny seeded rng for stable wobbles ---------- */
+function rng(seed){let s=seed>>>0;return()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};}
+
+/* ---------- time helpers ---------- */
+const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
+function parseTime(str){
+  const m=String(str).trim().match(/^(\d{1,2})[:.](\d{1,2})$/);
+  if(m)return +m[1]*60+ +m[2];
+  const n=parseFloat(str); return isFinite(n)&&n>0?(n<25?n*60:n):null;
+}
+
+/* ---------- state ---------- */
+const KEY='mileQuestSave1';
+let S=load();
+function load(){
+  try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&j.baseline)return j;}catch(e){}
+  return null;
+}
+function fresh(baseline){
+  return {baseline, startDate:new Date().toISOString().slice(0,10), xp:0, runs:[],
+    doneSessions:{}, badges:{}, streak:0, lastDay:null, high:{cad:0,dash:0}, introSeen:true};
+}
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+
+/* ---------- derived ---------- */
+const dayNum=d=>Math.floor(new Date(d+'T12:00:00')/864e5);
+function curWeek(){
+  const w=Math.floor((dayNum(new Date().toISOString().slice(0,10))-dayNum(S.startDate))/7)+1;
+  return Math.min(WEEKS,Math.max(1,w));
+}
+function currentMile(){
+  const trials=S.runs.filter(r=>r.trial);
+  return trials.length?trials[trials.length-1].trial:S.baseline;
+}
+/* target curve: eased interpolation baseline -> 360 over 24 weeks */
+function targetAt(week){
+  const t=Math.min(1,Math.max(0,week/WEEKS));
+  const e=1-Math.pow(1-t,1.6);            // faster gains early, grind at the end
+  return S.baseline-(S.baseline-GOAL)*e;
+}
+
+/* ---------- levels ---------- */
+const LEVELS=[[0,'Couch Comet'],[150,'Sidewalk Strider'],[400,'Jog Dog'],[800,'Tempo Cadet'],
+  [1300,'Pace Wizard'],[2000,'Interval Knight'],[2900,'Speed Demon'],[4000,'Track Titan'],
+  [5300,'Sub-7 Samurai'],[7000,'Six-Minute Machine']];
+function levelInfo(){
+  let i=0;while(i<LEVELS.length-1&&S.xp>=LEVELS[i+1][0])i++;
+  const cur=LEVELS[i][0], next=i<LEVELS.length-1?LEVELS[i+1][0]:null;
+  return {n:i+1,name:LEVELS[i][1],cur,next};
+}
+
+/* ---------- badges ---------- */
+const BADGES=[
+ ['first','👟','First Steps','log your first run'],
+ ['trial1','⏱️','Clock Puncher','log a mile time trial'],
+ ['streak3','🔥','Kindling','3-day streak'],
+ ['streak7','🌋','On Fire','7-day streak'],
+ ['sub9','9️⃣','Single Digits+','mile under 9:00'],
+ ['sub8','8️⃣','Gravity Optional','mile under 8:00'],
+ ['sub7','7️⃣','Certified Fast','mile under 7:00'],
+ ['sub630','🚀','Orbit Achieved','mile under 6:30'],
+ ['sub6','👑','SIX MINUTE MILE','the whole quest'],
+ ['cad90','🥁','Metronome Legs','90%+ in Cadence Hero'],
+ ['dash400','🏁','Zone Surfer','400m+ in Interval Dash'],
+ ['half','🌗','Halfway There','reach week 12'],
+ ['gamer','🕹️','Cross-Trainer','play both games'],
+ ['week1','✅','Perfect Week','finish all 4 missions in a week'],
+];
+function award(id){
+  if(S.badges[id])return;
+  S.badges[id]=new Date().toISOString().slice(0,10);save();
+  const b=BADGES.find(x=>x[0]===id);
+  toast(`🏆 Badge earned: ${b[2]}!`);confetti();renderBadges();
+}
+
+/* ---------- xp / streak ---------- */
+function gainXP(n,why){
+  const before=levelInfo().n;
+  S.xp+=n;save();
+  toast(`+${n} XP — ${why}`);
+  const after=levelInfo();
+  if(after.n>before){setTimeout(()=>{toast(`⬆️ LEVEL UP! You are now a ${after.name}!`);confetti();},900);}
+  renderHUD();
+}
+function touchStreak(){
+  const today=new Date().toISOString().slice(0,10);
+  if(S.lastDay===today)return;
+  const gap=S.lastDay?dayNum(today)-dayNum(S.lastDay):null;
+  S.streak=(gap===1)?S.streak+1:1;
+  S.lastDay=today;save();
+  if(S.streak>=3)award('streak3');
+  if(S.streak>=7)award('streak7');
+}
+
+/* ---------- toast & confetti ---------- */
+let toastT=null;
+function toast(msg){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const d=document.createElement('div');d.className='toast';d.textContent=msg;
+  document.body.appendChild(d);clearTimeout(toastT);
+  toastT=setTimeout(()=>d.remove(),2600);
+}
+const confC=$('#confettiC'),confX=confC.getContext('2d');let confP=[];
+function confetti(){
+  if(REDUCED)return;
+  confC.width=innerWidth;confC.height=innerHeight;
+  const cols=['#ff2e93','#22e3f5','#b9f135','#ffc93c','#ffffff'];
+  for(let i=0;i<120;i++)confP.push({x:Math.random()*confC.width,y:-20-Math.random()*200,
+    vy:2+Math.random()*3,vx:(Math.random()-.5)*2,r:3+Math.random()*4,c:cols[i%5],a:Math.random()*6});
+  if(confP.length<=120)confTick();
+}
+function confTick(){
+  confX.clearRect(0,0,confC.width,confC.height);
+  confP.forEach(p=>{p.y+=p.vy;p.x+=p.vx;p.a+=.1;
+    confX.save();confX.translate(p.x,p.y);confX.rotate(p.a);
+    confX.fillStyle=p.c;confX.fillRect(-p.r,-p.r/2,p.r*2,p.r);confX.restore();});
+  confP=confP.filter(p=>p.y<confC.height+30);
+  if(confP.length)requestAnimationFrame(confTick);else confX.clearRect(0,0,confC.width,confC.height);
+}
+
+/* ============================================================
+   XKCD-ish drawing kit (wobbly lines everywhere)
+   ============================================================ */
+function wobPath(pts,seed,j=2.2){
+  const r=rng(seed);let d='';
+  for(let i=0;i<pts.length-1;i++){
+    const [x1,y1]=pts[i],[x2,y2]=pts[i+1];
+    const len=Math.hypot(x2-x1,y2-y1),n=Math.max(2,Math.round(len/16));
+    if(i===0)d=`M${x1} ${y1}`;
+    for(let k=1;k<=n;k++){
+      const t=k/n,mx=x1+(x2-x1)*t,my=y1+(y2-y1)*t;
+      const wob=k===n?0:j;
+      d+=` L${(mx+(r()-.5)*2*wob).toFixed(1)} ${(my+(r()-.5)*2*wob).toFixed(1)}`;
+    }
+  }
+  return d;
+}
+function svgEl(tag,attrs){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  for(const k in attrs)e.setAttribute(k,attrs[k]);return e;}
+function line(svg,pts,seed,w=2.5,stroke='#1c1b1a'){
+  svg.appendChild(svgEl('path',{d:wobPath(pts,seed),fill:'none',stroke,'stroke-width':w,
+    'stroke-linecap':'round','stroke-linejoin':'round'}));
+}
+function circ(svg,cx,cy,r0,seed,w=2.5,stroke='#1c1b1a',fill='none'){
+  const rr=rng(seed);let d='';
+  for(let a=0;a<=20;a++){const t=a/20*Math.PI*2,rad=r0+(a===0||a===20?0:(rr()-.5)*r0*.12);
+    const x=cx+Math.cos(t)*rad,y=cy+Math.sin(t)*rad;d+=(a?'L':'M')+x.toFixed(1)+' '+y.toFixed(1);}
+  svg.appendChild(svgEl('path',{d:d+'Z',fill,stroke,'stroke-width':w,'stroke-linejoin':'round'}));
+}
+function txt(svg,x,y,str,size=15,anchor='middle',color='#1c1b1a'){
+  const t=svgEl('text',{x,y,'text-anchor':anchor,'font-size':size,fill:color,
+    'font-family':'"Comic Sans MS","Chalkboard SE",cursive'});
+  t.textContent=str;svg.appendChild(t);
+}
+/* stick figure: pose = 'slump' | 'run' | 'sprint' ; phase animates limbs */
+function stick(svg,x,y,h,pose,seed,phase=0,stroke='#1c1b1a',cape=false){
+  const u=h/7, hd=u*.9;
+  const s=(pts,off)=>line(svg,pts,seed+off,Math.max(2,h/28),stroke);
+  if(pose==='slump'){
+    circ(svg,x,y+hd,hd,seed,2.5,stroke);
+    s([[x,y+hd*2],[x+u*.3,y+u*3.4]],1);
+    s([[x+u*.3,y+u*3.4],[x+u*1.6,y+u*3.6],[x+u*1.7,y+u*5]],2);
+    s([[x+u*.3,y+u*3.4],[x-u*.9,y+u*3.7],[x-u*.8,y+u*5]],3);
+    s([[x,y+hd*2+u*.6],[x+u*1.2,y+u*2.6]],4);
+    s([[x,y+hd*2+u*.6],[x-u*1.1,y+u*2.7]],5);
+  }else{
+    const lean=pose==='sprint'?u*1.1:u*.5;
+    const swing=Math.sin(phase),swing2=Math.sin(phase+Math.PI);
+    circ(svg,x+lean,y+hd,hd,seed,2.5,stroke);
+    s([[x+lean*.8,y+hd*2],[x,y+u*3.6]],1);
+    if(cape){
+      const fl=Math.sin(phase*2)*u*.4;
+      const cp=svgEl('path',{d:wobPath([[x+lean*.6,y+hd*2.2],[x-u*2.2,y+u*2+fl],[x-u*2.6,y+u*3.4-fl],[x,y+u*3.4]],seed+9),
+        fill:'#ff2e93',stroke:'none',opacity:.85});
+      svg.insertBefore(cp,svg.lastChild);
+    }
+    s([[x,y+u*3.6],[x+u*1.1*swing+u*.6,y+u*5],[x+u*1.4*swing+u*.9,y+u*6.6]],2);
+    s([[x,y+u*3.6],[x+u*1.1*swing2+u*.2,y+u*5.1],[x+u*1.2*swing2,y+u*6.5]],3);
+    s([[x+lean*.7,y+hd*2+u*.5],[x+u*1.3*swing2+lean,y+u*2.6]],4);
+    s([[x+lean*.7,y+hd*2+u*.5],[x+u*1.3*swing+lean,y+u*2.8]],5);
+    if(pose==='sprint'){
+      s([[x-u*2.6,y+u*2],[x-u*1.6,y+u*2]],6);
+      s([[x-u*2.9,y+u*3.2],[x-u*1.8,y+u*3.2]],7);
+    }
+  }
+}
+
+/* ---------- intro comic ---------- */
+function drawIntro(){
+  const svg=$('#introComic');svg.innerHTML='';
+  const P=(x,w,label)=>{ // panel frame
+    line(svg,[[x,20],[x+w,20],[x+w,330],[x,330],[x,20]],x*7,3);
+    txt(svg,x+w/2,352,label,14);
+  };
+  P(10,290,'today: the couch has claimed you');
+  P(315,290,'the middle: hills, sweat, tiny victories');
+  P(620,290,'week 24: the six minute mile');
+  // panel 1 — slumped figure + clock
+  line(svg,[[40,270],[270,270]],11,3);                       // couch base line
+  line(svg,[[50,270],[50,230],[120,225],[190,232],[190,270]],12,3); // couch back
+  stick(svg,115,196,64,'slump',21);
+  circ(svg,255,66,26,31,3);
+  line(svg,[[255,66],[255,50]],32,2);line(svg,[[255,66],[266,72]],33,2);
+  txt(svg,255,108,'10:00 mile',12);
+  line(svg,[[136,150],[146,112],[152,92]],41,1.5);           // thought trail
+  txt(svg,150,60,'six minutes?',13);txt(svg,150,78,'in my DREAMS.',13);
+  // panel 2 — hill runner
+  line(svg,[[330,300],[430,240],[530,190],[590,170]],51,3);  // hill
+  stick(svg,455,160,72,'run',61,1.1);
+  txt(svg,505,120,'*wheeze*',12);
+  for(let i=0;i<3;i++)line(svg,[[430-i*14,180+i*8],[418-i*14,184+i*8]],71+i,2);
+  txt(svg,370,320,'▲ actual hill',11);
+  // panel 3 — finish line hero
+  line(svg,[[640,300],[900,300]],81,3);
+  line(svg,[[850,300],[850,120]],82,3);line(svg,[[864,300],[864,120]],83,3);
+  for(let i=0;i<6;i++)line(svg,[[850,130+i*28],[864,144+i*28]],84+i,2);
+  stick(svg,760,214,86,'sprint',91,0.6,'#1c1b1a',true);
+  circ(svg,700,64,28,92,3);
+  line(svg,[[700,64],[700,46]],93,2);line(svg,[[700,64],[712,64]],94,2);
+  txt(svg,700,112,'6:00',15);
+  txt(svg,790,140,'!!!',18);
+  const rc=rng(99);
+  for(let i=0;i<14;i++)txt(svg,660+rc()*230,110+rc()*150,'*',12+rc()*8);
+}
+
+/* ---------- HUD avatar (evolves with level) ---------- */
+function drawAvatar(){
+  const svg=$('#hudAvatar');svg.innerHTML='';
+  const lv=levelInfo().n;
+  if(lv>=10)circ(svg,32,32,30,5,2,'#ffc93c','none');
+  stick(svg,26,8,44,lv>=5?'sprint':'run',3,performance.now()/180,'#f3efff',lv>=9);
+  if(lv>=3)line(svg,[[24,15],[36,15]],7,3,'#ffc93c');            // sweatband
+  if(lv>=5)for(let i=0;i<3;i++)line(svg,[[4,26+i*8],[14,26+i*8]],8+i,2,'#22e3f5');
+  if(lv>=7){line(svg,[[30,58],[40,54]],12,3,'#b9f135');line(svg,[[18,60],[28,58]],13,3,'#b9f135');}
+}
+
+/* ============================================================
+   PLAN GENERATION
+   ============================================================ */
+const PHASES=[
+ {upto:6, name:'BASE CAMP', icon:'⛺', blurb:'build the engine'},
+ {upto:12,name:'SPEED SCHOOL', icon:'🏫', blurb:'teach the legs fast'},
+ {upto:18,name:'ENGINE ROOM', icon:'🔥', blurb:'grow the VO2 boiler'},
+ {upto:24,name:'THE SHARPENING', icon:'⚔️', blurb:'race-pace, then glory'},
+];
+const phaseOf=w=>PHASES.find(p=>w<=p.upto);
+const isTrialWeek=w=>w%4===0;
+function paces(week){
+  const m=targetAt(week);                      // target mile seconds this week
+  return {mile:m, easy:m*1.35, tempo:m*1.18, i400:m/4*1.05, i800:m/2*1.08, goal400:GOAL/4};
+}
+function sessionsFor(w){
+  const p=paces(w),P=phaseOf(w).name,out=[];
+  const per=s=>fmt(s)+'/mi';
+  if(P==='BASE CAMP'){
+    out.push(['Easy run',`${20+w*2} min conversational. If you can't chat, slow down — base pace builds the engine.`,per(p.easy)]);
+    out.push(['Strides',`15 min easy + 6×20s smooth accelerations (not sprints), full recovery walk between.`,'fast & relaxed']);
+    out.push(['Steady state',`${12+w} min comfortably-hard — "could talk, don't want to."`,per(p.tempo)]);
+    out.push(['Long run',`${30+w*3} min slow. Podcast pace. This is where 6:00 is secretly built.`,per(p.easy+15)]);
+  }else if(P==='SPEED SCHOOL'){
+    const reps=Math.min(8,3+(w-6));
+    out.push(['Easy run','30–35 min conversational + 4×20s strides at the end.',per(p.easy)]);
+    out.push(['400m repeats',`${reps}×400m at target-mile effort, 90s walk/jog rest. Even splits > hero first rep.`,fmt(p.i400)+'/400m']);
+    out.push(['Tempo',`20 min comfortably-hard, steady as a metronome.`,per(p.tempo)]);
+    out.push(['Long run',`${45+(w-6)*2} min easy. Finish feeling like you kept change in your pocket.`,per(p.easy+15)]);
+  }else if(P==='ENGINE ROOM'){
+    const reps=Math.min(5,2+Math.floor((w-12)/2));
+    out.push(['Easy run','30–40 min + strides. Recovery is training.',per(p.easy)]);
+    out.push(['800m repeats',`${reps}×800m at 3–5s/400 slower than mile pace, 2–3 min jog rest. The big engine builder.`,fmt(p.i800)+'/800m']);
+    out.push(['Hill blasts','8×30s strong uphill, walk down. Hills are speedwork in disguise.','max smooth effort']);
+    out.push(['Long run','55–65 min easy with last 10 min at tempo.',per(p.easy+10)]);
+  }else{
+    out.push(['Easy run','30 min feather-light + 4 strides. Sharp, not tired.',per(p.easy)]);
+    out.push(['Goal-pace 400s',`${Math.min(8,4+(w-18))}×400m AT 6:00-mile pace (${fmt(GOAL/4)}/400), 60–90s rest. Memorize this rhythm.`,fmt(p.goal400)+'/400m']);
+    out.push(['Float 200s','8×200m fast-but-smooth with 200m float. Speed with a smile.','quick turnover']);
+    out.push(['Long-ish run',w>=23?'40 min easy — taper time, store the lightning.':'50 min easy.',per(p.easy+10)]);
+  }
+  if(isTrialWeek(w))out.push(['⏱ TIME TRIAL',`Warm up 15 min, then ONE all-out mile. Target: ${fmt(targetAt(w))}. Log it in the Log tab!`,fmt(targetAt(w))+' mile']);
+  return out;
+}
+function renderPlan(){
+  const wrap=$('#planList');wrap.innerHTML='';
+  const now=curWeek();
+  for(let w=1;w<=WEEKS;w++){
+    const ph=phaseOf(w),sess=sessionsFor(w);
+    const card=document.createElement('div');
+    card.className='weekCard'+(w===now?' now open':'')+(isTrialWeek(w)?' trial':'');
+    const doneCt=sess.filter((_,i)=>S.doneSessions[`w${w}s${i}`]).length;
+    card.innerHTML=`<div class="weekHead">
+        <span class="wk">Week ${w}</span>
+        <span class="ph">${ph.icon} ${ph.name}</span>
+        ${w===now?'<span class="badgeNow">YOU ARE HERE</span>':''}
+        ${isTrialWeek(w)?'<span class="badgeTrial">⏱ trial: '+fmt(targetAt(w))+'</span>':''}
+        <span class="done">${doneCt}/${sess.length}</span></div>
+      <div class="sessions"></div>`;
+    const box=card.querySelector('.sessions');
+    sess.forEach((s,i)=>{
+      const id=`w${w}s${i}`,done=!!S.doneSessions[id];
+      const div=document.createElement('div');div.className='sess'+(done?' doneS':'');
+      div.innerHTML=`<input type="checkbox" id="${id}" ${done?'checked':''} aria-label="mark session done">
+        <div><div class="t">${s[0]}</div><div class="d">${s[1]}</div><div class="p">🎯 ${s[2]}</div></div>`;
+      div.querySelector('input').addEventListener('change',e=>{
+        if(e.target.checked&&!S.doneSessions[id]){
+          S.doneSessions[id]=1;touchStreak();gainXP(50,s[0]+' complete');save();
+          div.classList.add('doneS');
+          if(sess.every((_,k)=>S.doneSessions[`w${w}s${k}`]))award('week1');
+        }else if(!e.target.checked){delete S.doneSessions[id];div.classList.remove('doneS');save();}
+        card.querySelector('.done').textContent=sess.filter((_,k)=>S.doneSessions[`w${w}s${k}`]).length+'/'+sess.length;
+        renderQuest();
+      });
+      box.appendChild(div);
+    });
+    card.querySelector('.weekHead').addEventListener('click',e=>{
+      if(e.target.tagName!=='INPUT')card.classList.toggle('open');
+    });
+    wrap.appendChild(card);
+  }
+  if(now>=12)award('half');
+}
+
+/* ============================================================
+   QUEST TAB
+   ============================================================ */
+function renderQuest(){
+  const w=curWeek(),ph=phaseOf(w),sess=sessionsFor(w);
+  const nextIdx=sess.findIndex((_,i)=>!S.doneSessions[`w${w}s${i}`]);
+  const t=$('#todayBody');
+  if(nextIdx<0){
+    t.innerHTML=`<div class="hand" style="font-size:1.2rem;color:var(--lime)">Week ${w} — CLEARED! 🎉</div>
+      <div style="color:var(--dim)">Every mission done. Stretch, strut, hydrate. New missions unlock as the weeks roll.</div>`;
+  }else{
+    const s=sess[nextIdx];
+    t.innerHTML=`<div style="color:var(--dim);font-size:.8rem;letter-spacing:1.5px;text-transform:uppercase">${ph.icon} ${ph.name} · week ${w} · mission ${nextIdx+1}/${sess.length}</div>
+      <div class="hand" style="font-size:1.45rem;color:var(--amber);margin:4px 0">${s[0]}</div>
+      <div>${s[1]}</div>
+      <div class="num" style="color:var(--cyan);margin-top:6px">🎯 ${s[2]}</div>
+      <div style="margin-top:10px"><button class="btn lime" id="doneNow">Did it! +50 XP</button></div>`;
+    $('#doneNow').onclick=()=>{
+      S.doneSessions[`w${w}s${nextIdx}`]=1;touchStreak();gainXP(50,s[0]+' complete');save();
+      renderPlan();renderQuest();
+    };
+  }
+  $('#stCur').textContent=fmt(currentMile());
+  $('#stTarget').textContent=fmt(targetAt(w));
+  $('#stWeek').textContent=w+'/24';
+  $('#stShaved').textContent=fmt(Math.max(0,S.baseline-currentMile()));
+  drawChart();
+}
+
+/* ---------- progress chart (hand-drawn) ---------- */
+function drawChart(){
+  const c=$('#chartC'),x=c.getContext('2d');
+  const W=c.width,H=c.height,L=64,R=24,T=24,B=44;
+  x.clearRect(0,0,W,H);
+  const yMax=Math.max(S.baseline,600)+20,yMin=330;
+  const X=w=>L+(W-L-R)*w/WEEKS;
+  const Y=s=>T+(H-T-B)*(1-(s-yMin)/(yMax-yMin));
+  x.font='13px ui-monospace,monospace';x.textAlign='right';
+  for(let m=Math.ceil(yMin/60);m*60<=yMax;m++){
+    const yy=Y(m*60);
+    x.strokeStyle='#2a2258';x.lineWidth=1;x.beginPath();x.moveTo(L,yy);x.lineTo(W-R,yy);x.stroke();
+    x.fillStyle=m===6?'#ffc93c':'#a99fd6';x.fillText(m+':00',L-8,yy+4);
+  }
+  x.textAlign='center';x.fillStyle='#a99fd6';
+  for(let w=0;w<=WEEKS;w+=4)x.fillText('w'+w,X(w),H-B+22);
+  // goal line
+  x.strokeStyle='#ffc93c';x.setLineDash([8,6]);x.lineWidth=2;
+  x.beginPath();x.moveTo(L,Y(360));x.lineTo(W-R,Y(360));x.stroke();x.setLineDash([]);
+  x.fillStyle='#ffc93c';x.textAlign='left';x.font='14px "Comic Sans MS",cursive';
+  x.fillText('👑 the 6:00 line',L+8,Y(360)-8);
+  // target curve, wobbly
+  const r=rng(4242);
+  x.strokeStyle='#22e3f5';x.lineWidth=2.5;x.beginPath();
+  for(let i=0;i<=96;i++){const w=i/96*WEEKS;
+    const px=X(w)+(r()-.5)*2,py=Y(targetAt(w))+(r()-.5)*2.5;
+    i?x.lineTo(px,py):x.moveTo(px,py);}
+  x.stroke();
+  x.fillStyle='#22e3f5';x.fillText('the quest curve',X(9),Y(targetAt(9))-12);
+  // trial dots
+  const start=dayNum(S.startDate);
+  const trials=S.runs.filter(rr=>rr.trial);
+  x.fillStyle='#ff2e93';x.strokeStyle='#fff';
+  let prev=null;
+  trials.forEach(tr=>{
+    const w=Math.min(WEEKS,Math.max(0,(dayNum(tr.date)-start)/7));
+    const px=X(w),py=Y(tr.trial);
+    if(prev){x.strokeStyle='#ff2e93';x.lineWidth=2;x.beginPath();x.moveTo(prev[0],prev[1]);x.lineTo(px,py);x.stroke();}
+    prev=[px,py];
+  });
+  trials.forEach(tr=>{
+    const w=Math.min(WEEKS,Math.max(0,(dayNum(tr.date)-start)/7));
+    x.beginPath();x.arc(X(w),Y(tr.trial),6,0,7);x.fillStyle='#ff2e93';x.fill();
+    x.lineWidth=2;x.strokeStyle='#fff';x.stroke();
+    x.fillStyle='#ff8fc6';x.font='12px ui-monospace,monospace';x.textAlign='center';
+    x.fillText(fmt(tr.trial),X(w),Y(tr.trial)-12);
+  });
+  // baseline dot
+  x.beginPath();x.arc(X(0),Y(S.baseline),6,0,7);x.fillStyle='#ff2e93';x.fill();
+  x.strokeStyle='#fff';x.lineWidth=2;x.stroke();
+}
+
+/* ---------- badges ---------- */
+function renderBadges(){
+  const g=$('#badgeGrid');g.innerHTML='';
+  let n=0;
+  BADGES.forEach(b=>{
+    const has=!!S.badges[b[0]];if(has)n++;
+    const d=document.createElement('div');d.className='bdg '+(has?'earned':'locked');
+    d.innerHTML=`<div class="ic">${b[1]}</div><div class="bn">${b[2]}</div><div class="bd">${b[3]}</div>`;
+    g.appendChild(d);
+  });
+  $('#bdgCount').textContent=`${n}/${BADGES.length} earned`;
+}
+
+/* ---------- HUD ---------- */
+function renderHUD(){
+  const li=levelInfo();
+  $('#lvlNum').textContent=li.n;$('#lvlName').textContent=li.name;
+  const span=li.next?li.next-li.cur:1,got=li.next?S.xp-li.cur:1;
+  $('#xpFill').style.width=Math.min(100,got/span*100)+'%';
+  $('#xpText').textContent=li.next?`${S.xp} XP · ${li.next-S.xp} to ${LEVELS[li.n][1]}`:`${S.xp} XP · MAX LEVEL`;
+  $('#streakN').textContent=S.streak;
+  $('#flameIc').style.filter=S.streak?'none':'grayscale(1)';
+  drawAvatar();
+}
+
+/* ============================================================
+   GAME 1 — CADENCE HERO
+   ============================================================ */
+const cad={on:false,taps:[],t0:0,raf:0,last:'',combo:0};
+const cadC=$('#cadC'),cadX=cadC.getContext('2d');
+const CAD_LEN=20000,TARGET_GAP=60000/180;
+function cadTap(side){
+  if(!cad.on)return;
+  const now=performance.now();
+  cad.taps.push(now);
+  if(side&&side!==cad.last)cad.combo++;else if(side)cad.combo=0;
+  if(side)cad.last=side;
+}
+function cadScore(){
+  if(cad.taps.length<4)return 0;
+  let acc=0,n=0;
+  for(let i=1;i<cad.taps.length;i++){
+    const gap=cad.taps[i]-cad.taps[i-1];
+    acc+=Math.max(0,1-Math.abs(gap-TARGET_GAP)/TARGET_GAP);n++;
+  }
+  return Math.round(acc/n*100);
+}
+function cadDraw(){
+  const now=performance.now(),el=now-cad.t0;
+  cadX.clearRect(0,0,640,240);
+  // beat pulse rail
+  cadX.strokeStyle='#2a2258';cadX.lineWidth=2;
+  cadX.beginPath();cadX.moveTo(0,200);cadX.lineTo(640,200);cadX.stroke();
+  const beat=(now%TARGET_GAP)/TARGET_GAP;
+  cadX.fillStyle='#22e3f5';
+  cadX.beginPath();cadX.arc(320,200,10+8*Math.abs(Math.sin(beat*Math.PI)),0,7);cadX.fill();
+  // ghost metronome runner
+  const spm=(()=>{const t=cad.taps.filter(t=>now-t<3000);return t.length>1?Math.round(60000/((t[t.length-1]-t[0])/(t.length-1))):0;})();
+  $('#cadBpm').textContent=spm;
+  drawCanvasRunner(cadX,300,50,60,now/ (spm?60000/spm/2:200),'#f3efff',spm>=170&&spm<=190);
+  cadX.font='16px "Comic Sans MS",cursive';cadX.textAlign='center';
+  cadX.fillStyle=spm>=170&&spm<=190?'#b9f135':'#a99fd6';
+  cadX.fillText(spm>=170&&spm<=190?'LOCKED IN! 🎯 180 zone':(spm>190?'easy, hummingbird — slow down':(spm>0?'faster! chase 180':'tap to the pulse…')),320,30);
+  // countdown bar
+  const left=Math.max(0,CAD_LEN-el);
+  cadX.fillStyle='#ff2e93';cadX.fillRect(0,232,640*(left/CAD_LEN),8);
+  if(cad.on&&left<=0){cadEnd();return;}
+  if(cad.on)cad.raf=requestAnimationFrame(cadDraw);
+}
+function cadEnd(){
+  cad.on=false;cancelAnimationFrame(cad.raf);
+  const sc=cadScore(),bonus=Math.min(20,Math.floor(cad.combo/6));
+  $('#cadAcc').textContent=sc+'%';
+  if(sc>S.high.cad){S.high.cad=sc;save();$('#chHigh').textContent=sc;toast('🥁 New cadence high score!');}
+  if(sc>=90)award('cad90');
+  S.playedCad=1;save();checkGamer();
+  gainXP(10+Math.round(sc/4)+bonus,`Cadence Hero ${sc}%${bonus?` (+combo)`:''}`);
+  $('#cadStart').textContent='Play again';
+}
+$('#cadStart').addEventListener('click',()=>{
+  cad.on=true;cad.taps=[];cad.t0=performance.now();cad.combo=0;cad.last='';
+  $('#cadAcc').textContent='…';cadDraw();
+});
+$('#tapL').addEventListener('pointerdown',e=>{e.preventDefault();cadTap('L');});
+$('#tapR').addEventListener('pointerdown',e=>{e.preventDefault();cadTap('R');});
+
+/* canvas stick runner (shared by games) */
+function drawCanvasRunner(x,cx,cy,h,phase,color,glow,cape){
+  const u=h/7;x.save();x.strokeStyle=color;x.lineWidth=Math.max(2,h/24);x.lineCap='round';
+  if(glow){x.shadowColor='#b9f135';x.shadowBlur=14;}
+  if(cape){x.fillStyle='#ff2e93';x.beginPath();
+    x.moveTo(cx-u*.2,cy+u*2);x.quadraticCurveTo(cx-u*2.6,cy+u*2.4+Math.sin(phase*2)*u*.5,cx-u*2.2,cy+u*3.6);
+    x.lineTo(cx,cy+u*3.4);x.closePath();x.fill();}
+  const sw=Math.sin(phase),sw2=Math.sin(phase+Math.PI);
+  x.beginPath();x.arc(cx+u*.7,cy+u*.9,u*.9,0,7);x.stroke();       // head
+  x.beginPath();x.moveTo(cx+u*.5,cy+u*1.8);x.lineTo(cx,cy+u*3.6);x.stroke(); // torso
+  x.beginPath();x.moveTo(cx,cy+u*3.6);x.lineTo(cx+u*1.1*sw+u*.5,cy+u*5);x.lineTo(cx+u*1.4*sw+u*.8,cy+u*6.6);x.stroke();
+  x.beginPath();x.moveTo(cx,cy+u*3.6);x.lineTo(cx+u*1.1*sw2,cy+u*5.1);x.lineTo(cx+u*1.2*sw2-u*.2,cy+u*6.4);x.stroke();
+  x.beginPath();x.moveTo(cx+u*.4,cy+u*2.3);x.lineTo(cx+u*1.4*sw2+u*.6,cy+u*2.7);x.stroke();
+  x.beginPath();x.moveTo(cx+u*.4,cy+u*2.3);x.lineTo(cx+u*1.4*sw+u*.6,cy+u*2.9);x.stroke();
+  x.restore();
+}
+
+/* ============================================================
+   GAME 2 — INTERVAL DASH
+   ============================================================ */
+const dash={on:false,hold:false,t0:0,dist:0,stam:100,raf:0,zones:[],wob:0};
+const dashC=$('#dashC'),dashX=dashC.getContext('2d');
+const DASH_LEN=45000;
+function dashZones(){
+  const z=[];let d=60;const r=rng(Date.now()%100000|7);
+  while(d<9000){const len=60+r()*80;z.push({s:d,e:d+len,sprint:true});d+=len+70+r()*90;}
+  return z;
+}
+function dashStart(){
+  dash.on=true;dash.t0=performance.now();dash.dist=0;dash.stam=100;dash.zones=dashZones();dash.wob=0;
+  dashTick();
+}
+function dashTick(){
+  const now=performance.now(),el=now-dash.t0,left=Math.max(0,DASH_LEN-el);
+  const inSprint=dash.zones.some(z=>dash.dist>=z.s&&dash.dist<z.e);
+  const burned=dash.stam<=0;
+  let v; // m per frame-ish
+  if(dash.hold&&!burned){v=inSprint?0.19:0.15;dash.stam-=inSprint?0.28:0.55;}
+  else{v=burned?0.045:0.085;dash.stam=Math.min(100,dash.stam+(dash.hold?0:0.34));}
+  if(burned)dash.wob=Math.min(1,dash.wob+.05);else dash.wob=Math.max(0,dash.wob-.02);
+  dash.dist+=v*16;
+  // draw
+  const W=640,H=300;dashX.clearRect(0,0,W,H);
+  const px=140; // runner screen x
+  dashX.fillStyle='#0d0a26';dashX.fillRect(0,0,W,H);
+  // track
+  dashX.fillStyle='#241d52';dashX.fillRect(0,190,W,60);
+  dash.zones.forEach(z=>{
+    const a=px+(z.s-dash.dist),b=px+(z.e-dash.dist);
+    if(b<0||a>W)return;
+    dashX.fillStyle=inSprintZone(z)?'#b9f13533':'#b9f13522';
+    dashX.fillStyle='#b9f135'+(dash.dist>=z.s&&dash.dist<z.e?'55':'2e');
+    dashX.fillRect(a,190,b-a,60);
+    dashX.fillStyle='#b9f135';dashX.font='12px ui-monospace,monospace';dashX.textAlign='center';
+    dashX.fillText('SPRINT',(a+b)/2,182);
+  });
+  function inSprintZone(z){return dash.dist>=z.s&&dash.dist<z.e;}
+  // lane lines scroll
+  dashX.strokeStyle='#4a3f8f';dashX.lineWidth=2;
+  for(let i=-1;i<9;i++){const lx=((i*90-dash.dist%90)+90);dashX.beginPath();dashX.moveTo(lx,246);dashX.lineTo(lx+40,246);dashX.stroke();}
+  // runner
+  const speedPhase=now/(dash.hold&&!burned?70:150);
+  const wobY=Math.sin(now/60)*8*dash.wob;
+  drawCanvasRunner(dashX,px,110+wobY,86,speedPhase,burned?'#ff8fc6':'#f3efff',dash.hold&&inSprint&&!burned,false);
+  if(dash.hold&&!burned){for(let i=0;i<3;i++){dashX.strokeStyle='#22e3f5';dashX.lineWidth=2;
+    dashX.beginPath();dashX.moveTo(px-40-i*12,140+i*14);dashX.lineTo(px-20-i*12,140+i*14);dashX.stroke();}}
+  if(burned){dashX.font='15px "Comic Sans MS",cursive';dashX.fillStyle='#ff8fc6';dashX.textAlign='center';
+    dashX.fillText('BONKED! release to recover…',px+40,70);}
+  // HUD
+  dashX.textAlign='left';dashX.font='16px ui-monospace,monospace';
+  dashX.fillStyle='#b9f135';dashX.fillText(Math.round(dash.dist/12)+'m',16,28);
+  dashX.fillStyle='#a99fd6';dashX.fillText(Math.ceil(left/1000)+'s',16,50);
+  // stamina bar
+  dashX.strokeStyle='#22e3f5';dashX.lineWidth=2;dashX.strokeRect(W-176,16,160,14);
+  dashX.fillStyle=dash.stam>30?'#22e3f5':'#ff2e93';dashX.fillRect(W-174,18,156*Math.max(0,dash.stam)/100,10);
+  dashX.fillStyle='#a99fd6';dashX.font='11px ui-monospace,monospace';dashX.fillText('stamina',W-176,44);
+  if(dash.on&&left<=0){dashEnd();return;}
+  if(dash.on)dash.raf=requestAnimationFrame(dashTick);
+}
+function dashEnd(){
+  dash.on=false;cancelAnimationFrame(dash.raf);
+  const m=Math.round(dash.dist/12);
+  dashX.font='26px "Comic Sans MS",cursive';dashX.fillStyle='#ffc93c';dashX.textAlign='center';
+  dashX.fillText(`FINISH — ${m}m!`,320,110);
+  if(m>S.high.dash){S.high.dash=m;save();$('#idHigh').textContent=m;toast('🏁 New dash record!');}
+  if(m>=400)award('dash400');
+  S.playedDash=1;save();checkGamer();
+  gainXP(10+Math.min(40,Math.round(m/12)),`Interval Dash ${m}m`);
+  toast(`🏁 ${m}m! ${m>=450?'ELITE zone-surfing.':m>=350?'strong intervals!':'the zones await your mastery.'}`);
+  $('#dashStart').textContent='Dash again';
+}
+function checkGamer(){if(S.playedCad&&S.playedDash)award('gamer');}
+$('#dashStart').addEventListener('click',()=>{if(!dash.on)dashStart();});
+dashC.addEventListener('pointerdown',e=>{e.preventDefault();dash.hold=true;});
+addEventListener('pointerup',()=>dash.hold=false);
+addEventListener('keydown',e=>{
+  if(e.code==='Space'){
+    const g=$('#tab-games');
+    if(!g.hidden){e.preventDefault();if(e.repeat)return;if(cad.on)cadTap('');dash.hold=true;}
+  }});
+addEventListener('keyup',e=>{if(e.code==='Space')dash.hold=false;});
+
+/* ============================================================
+   LOG TAB
+   ============================================================ */
+$('#lgType').addEventListener('change',e=>{
+  $('#trialWrap').style.display=e.target.value==='trial'?'block':'none';
+});
+$('#logForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const type=$('#lgType').value,min=parseInt($('#lgMin').value,10)||0,feel=$('#lgFeel').value;
+  const run={date:new Date().toISOString().slice(0,10),type,min,feel};
+  if(type==='trial'){
+    const t=parseTime($('#lgTrial').value);
+    if(!t){toast('⏱ enter your mile like 9:15');return;}
+    run.trial=t;
+  }
+  S.runs.push(run);touchStreak();save();
+  award('first');
+  let xp=30+Math.min(30,Math.floor(min/2));
+  if(run.trial){
+    xp+=100;award('trial1');
+    if(run.trial<540)award('sub9');if(run.trial<480)award('sub8');
+    if(run.trial<420)award('sub7');if(run.trial<390)award('sub630');
+    if(run.trial<=360){award('sub6');setTimeout(()=>toast('👑 SIX MINUTE MILE. QUEST COMPLETE. LEGEND.'),1200);}
+    const beat=run.trial<=targetAt(curWeek());
+    setTimeout(()=>toast(beat?'📉 Ahead of the quest curve — Future You is sweating!':'📈 Logged! The curve bends for the consistent.'),900);
+  }
+  gainXP(xp,run.trial?`time trial ${fmt(run.trial)}`:type+' run');
+  $('#logForm').reset();$('#trialWrap').style.display='none';
+  renderRuns();renderQuest();renderHUD();
+});
+const TYPE_ICON={easy:'🌤',intervals:'⚡',tempo:'🎯',long:'🛣',trial:'⏱'};
+function renderRuns(){
+  const el=$('#runList');
+  if(!S.runs.length)return;
+  el.innerHTML='';
+  [...S.runs].reverse().slice(0,30).forEach(r=>{
+    const d=document.createElement('div');d.className='runRow';
+    d.innerHTML=`<span class="rd">${r.date}</span>
+      <span class="rt">${TYPE_ICON[r.type]||'🏃'} ${r.type}${r.trial?' — <b>'+fmt(r.trial)+'</b>':''}</span>
+      <span style="color:var(--dim);font-size:.85rem">${r.min?r.min+' min · ':''}${r.feel||''}</span>
+      <span class="rx">${r.trial?'+130':'+30'} XP</span>`;
+    el.appendChild(d);
+  });
+}
+
+/* ============================================================
+   FUTURE ME — race + mantras
+   ============================================================ */
+const raceC=$('#raceC'),raceX=raceC.getContext('2d');
+let raceRaf=0,raceOn=false;
+function raceDrawStatic(){
+  raceFrame(0,false);
+}
+function raceFrame(t,running){
+  const W=920,H=300;raceX.clearRect(0,0,W,H);
+  raceX.fillStyle='#0d0a26';raceX.fillRect(0,0,W,H);
+  const cur=currentMile();
+  $('#fmCur').textContent=fmt(cur);
+  // lanes
+  [90,210].forEach((y,i)=>{
+    raceX.fillStyle=i?'#182a52':'#33194a';raceX.fillRect(0,y,W,70);
+    raceX.strokeStyle='#4a3f8f';raceX.setLineDash([14,18]);raceX.lineWidth=2;
+    raceX.beginPath();raceX.moveTo(0,y+70);raceX.lineTo(W,y+70);raceX.stroke();raceX.setLineDash([]);
+  });
+  raceX.font='13px "Comic Sans MS",cursive';
+  raceX.fillStyle='#ff8fc6';raceX.fillText('TODAY YOU · '+fmt(cur)+' mile',14,84);
+  raceX.fillStyle='#22e3f5';raceX.fillText('WEEK-24 YOU · 6:00 mile',14,204);
+  // finish line
+  raceX.strokeStyle='#ffc93c';raceX.lineWidth=3;
+  raceX.beginPath();raceX.moveTo(W-50,70);raceX.lineTo(W-50,290);raceX.stroke();
+  for(let i=0;i<11;i++){raceX.fillStyle=i%2?'#ffc93c':'#0d0a26';raceX.fillRect(W-56,74+i*20,12,10);}
+  // positions: future finishes the visible stretch in 8s; today scaled by pace ratio
+  const D=W-150,dur=8000;
+  const fx=Math.min(D,D*t/dur);
+  const tx=Math.min(D,D*t/dur*(360/cur));
+  drawCanvasRunner(raceX,70+tx,92,64,running?t/80:0.8,'#ff8fc6',false,false);
+  drawCanvasRunner(raceX,70+fx,212,64,running?t/60:0.8,'#22e3f5',true,true);
+  if(running&&fx>=D){
+    raceX.font='30px "Comic Sans MS",cursive';raceX.fillStyle='#ffc93c';raceX.textAlign='center';
+    raceX.fillText('that runner is YOU in '+(WEEKS-curWeek())+' weeks',W/2,44);
+    raceX.textAlign='left';
+    const gap=Math.round((1-360/cur)*100);
+    raceX.font='15px "Comic Sans MS",cursive';raceX.fillStyle='#ff8fc6';
+    raceX.fillText(gap>2?`gap today: ${gap}% — every trial you log shrinks it`:'the gap is basically GONE. finish it.',70,290);
+    raceOn=false;return;
+  }
+  if(running)raceRaf=requestAnimationFrame(ts=>raceFrame(t+16,true));
+}
+$('#raceBtn').addEventListener('click',()=>{
+  cancelAnimationFrame(raceRaf);raceOn=true;raceFrame(0,true);
+});
+const MANTRAS=[
+ '"I am the kind of person who runs six-minute miles."',
+ '"The couch had me at 10:00. The track gets me at 6:00."',
+ '"Fast is not a gift. Fast is a Tuesday, repeated."',
+ '"180 steps a minute, one ridiculous dream."',
+ '"Future Me already ran today. I\'m just catching up."',
+ '"Every easy mile is a brick in the six-minute house."',
+ '"I don\'t chase the clock. The clock chases me."',
+ '"Six minutes is just 24 laps of :90. I eat :90s for breakfast."',
+];
+let mIdx=0;
+$('#mantraBtn').addEventListener('click',()=>{
+  mIdx=(mIdx+1)%MANTRAS.length;$('#mantra').textContent=MANTRAS[mIdx];
+});
+
+/* ============================================================
+   TABS / BOOT
+   ============================================================ */
+$$('nav button').forEach(b=>b.addEventListener('click',()=>{
+  $$('nav button').forEach(x=>x.classList.remove('act'));b.classList.add('act');
+  ['quest','plan','games','log','future'].forEach(t=>$('#tab-'+t).hidden=t!==b.dataset.tab);
+  cancelAnimationFrame(raceRaf);
+  if(b.dataset.tab==='future')raceDrawStatic();
+  if(b.dataset.tab==='quest')drawChart();
+}));
+$('#resetBtn').addEventListener('click',()=>{
+  if(confirm('Wipe all quest progress? (There is no undo. Future You gasps.)')){
+    localStorage.removeItem(KEY);location.reload();
+  }
+});
+$('#replayIntro').addEventListener('click',()=>{
+  $('#intro').classList.remove('gone');drawIntro();scrollTo(0,0);
+});
+$('#startBtn').addEventListener('click',()=>{
+  const t=parseTime($('#baselineInput').value)||600;
+  if(!S){S=fresh(t);save();}
+  else if(!S.runs.some(r=>r.trial)&&Math.abs(S.baseline-t)>1){S.baseline=t;save();}
+  $('#intro').classList.add('gone');$('#app').classList.add('on');
+  bootApp();
+  if(!S.welcomed){S.welcomed=1;save();gainXP(25,'quest accepted!');confetti();}
+});
+function bootApp(){
+  renderHUD();renderQuest();renderPlan();renderBadges();renderRuns();
+  $('#chHigh').textContent=S.high.cad;$('#idHigh').textContent=S.high.dash;
+  cadDraw();  // idle frame
+}
+drawIntro();
+if(S&&S.introSeen&&S.welcomed){
+  $('#intro').classList.add('gone');$('#app').classList.add('on');bootApp();
+}
+</script>
+
+</body>
+</html>
