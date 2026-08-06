@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Oregon Trail — 1848</title>
+<style>
+  :root {
+    --bg: #0a0f0a;
+    --fg: #33ff66;
+    --dim: #1d8f3d;
+    --warn: #ffcc33;
+    --bad: #ff5544;
+    --panel: #0e1a0e;
+    --border: #1d8f3d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: "Courier New", Courier, monospace;
+    font-size: 16px;
+    line-height: 1.45;
+    display: flex;
+    justify-content: center;
+    padding: 12px;
+  }
+  #crt {
+    width: 100%;
+    max-width: 860px;
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    padding: 18px;
+    background:
+      repeating-linear-gradient(0deg, rgba(0,0,0,0.15) 0px, rgba(0,0,0,0.15) 1px, transparent 1px, transparent 3px),
+      var(--panel);
+    box-shadow: 0 0 40px rgba(51,255,102,0.12), inset 0 0 60px rgba(0,0,0,0.5);
+    display: flex;
+    flex-direction: column;
+    min-height: 96vh;
+  }
+  h1 { font-size: 22px; letter-spacing: 2px; text-align: center; margin-bottom: 4px; text-shadow: 0 0 8px rgba(51,255,102,0.6); }
+  .subtitle { text-align: center; color: var(--dim); margin-bottom: 12px; font-size: 13px; }
+  #statusbar {
+    display: flex; flex-wrap: wrap; gap: 6px 18px;
+    border: 1px solid var(--dim); border-radius: 4px;
+    padding: 8px 12px; margin-bottom: 10px; font-size: 14px;
+  }
+  #statusbar span b { color: var(--warn); font-weight: normal; }
+  #trailmap { margin-bottom: 8px; font-size: 13px; color: var(--dim); white-space: pre; overflow-x: auto; }
+  #screen {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 2px;
+    margin-bottom: 10px;
+    scroll-behavior: smooth;
+  }
+  #screen p { margin-bottom: 8px; white-space: pre-wrap; }
+  .sys { color: var(--dim); }
+  .warn { color: var(--warn); }
+  .bad { color: var(--bad); }
+  .good { color: #66ffaa; }
+  .hr { border: none; border-top: 1px dashed var(--dim); margin: 10px 0; }
+  #choices { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+  #choices button, #inputrow button {
+    background: transparent;
+    border: 1px solid var(--fg);
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 15px;
+    padding: 8px 14px;
+    text-align: left;
+    cursor: pointer;
+    border-radius: 4px;
+  }
+  #choices button:hover, #inputrow button:hover { background: rgba(51,255,102,0.12); }
+  #choices button:disabled { opacity: 0.4; cursor: default; }
+  #inputrow { display: none; gap: 8px; }
+  #inputrow input {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--fg);
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 15px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    outline: none;
+  }
+  #huntbox {
+    display: none;
+    position: relative;
+    height: 220px;
+    border: 1px solid var(--dim);
+    border-radius: 4px;
+    margin-bottom: 10px;
+    overflow: hidden;
+    background: #06120a;
+    cursor: crosshair;
+    user-select: none;
+  }
+  .critter {
+    position: absolute;
+    font-size: 26px;
+    cursor: crosshair;
+    user-select: none;
+    filter: drop-shadow(0 0 4px rgba(51,255,102,0.5));
+  }
+  #hunthud { position: absolute; top: 4px; left: 8px; font-size: 13px; color: var(--warn); pointer-events: none; }
+  @media (max-width: 600px) {
+    body { font-size: 14px; padding: 6px; }
+    #crt { padding: 10px; }
+    #trailmap { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div id="crt">
+  <h1>THE OREGON TRAIL</h1>
+  <div class="subtitle">Independence, Missouri — Spring, 1848 — 2,040 miles to the Willamette Valley</div>
+  <div id="statusbar"></div>
+  <div id="trailmap"></div>
+  <div id="screen"></div>
+  <div id="huntbox"><div id="hunthud"></div></div>
+  <div id="choices"></div>
+  <div id="inputrow"><input id="textinput" autocomplete="off"><button id="inputbtn">ENTER</button></div>
+</div>
+
+<script>
+"use strict";
+
+// ---------- utilities ----------
+const $ = id => document.getElementById(id);
+const screen = $("screen"), choicesEl = $("choices"), inputRow = $("inputrow"),
+      textInput = $("textinput"), inputBtn = $("inputbtn"),
+      statusbar = $("statusbar"), trailmap = $("trailmap"),
+      huntbox = $("huntbox"), hunthud = $("hunthud");
+
+function rnd(n) { return Math.floor(Math.random() * n); }
+function pick(arr) { return arr[rnd(arr.length)]; }
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+
+function print(text, cls) {
+  const p = document.createElement("p");
+  if (cls) p.className = cls;
+  p.textContent = text;
+  screen.appendChild(p);
+  screen.scrollTop = screen.scrollHeight;
+}
+function rule() {
+  const hr = document.createElement("hr");
+  hr.className = "hr";
+  screen.appendChild(hr);
+}
+function clearScreen() { screen.innerHTML = ""; }
+
+function ask(options) {
+  // options: [{label, fn, disabled}]
+  choicesEl.innerHTML = "";
+  inputRow.style.display = "none";
+  options.forEach(opt => {
+    const b = document.createElement("button");
+    b.textContent = opt.label;
+    if (opt.disabled) b.disabled = true;
+    b.onclick = () => { choicesEl.innerHTML = ""; opt.fn(); };
+    choicesEl.appendChild(b);
+  });
+}
+
+function askText(promptLabel, fn) {
+  choicesEl.innerHTML = "";
+  inputRow.style.display = "flex";
+  textInput.value = "";
+  textInput.placeholder = promptLabel;
+  textInput.focus();
+  const submit = () => {
+    const v = textInput.value.trim();
+    inputRow.style.display = "none";
+    fn(v);
+  };
+  inputBtn.onclick = submit;
+  textInput.onkeydown = e => { if (e.key === "Enter") submit(); };
+}
+
+// ---------- game data ----------
+const LANDMARKS = [
+  { mile: 0,    name: "Independence, Missouri", fort: true },
+  { mile: 185,  name: "Kansas River Crossing", river: { depth: 4, width: 200 } },
+  { mile: 304,  name: "Fort Kearny", fort: true },
+  { mile: 554,  name: "Chimney Rock" },
+  { mile: 640,  name: "Fort Laramie", fort: true },
+  { mile: 830,  name: "Independence Rock" },
+  { mile: 932,  name: "South Pass" },
+  { mile: 1057, name: "Fort Bridger", fort: true },
+  { mile: 1219, name: "Soda Springs" },
+  { mile: 1276, name: "Fort Hall", fort: true },
+  { mile: 1440, name: "Snake River Crossing", river: { depth: 6, width: 1000 } },
+  { mile: 1553, name: "Fort Boise", fort: true },
+  { mile: 1713, name: "Blue Mountains" },
+  { mile: 1923, name: "The Dalles", river: { depth: 8, width: 1200, columbia: true } },
+  { mile: 2040, name: "Willamette Valley, Oregon", end: true }
+];
+
+const PROFESSIONS = [
+  { name: "Banker from Boston",     money: 1600, bonus: 1,   desc: "Plenty of money, but soft hands." },
+  { name: "Carpenter from Ohio",    money: 800,  bonus: 2,   desc: "Handy with repairs. Final score doubled.", repair: true },
+  { name: "Farmer from Illinois",   money: 400,  bonus: 3,   desc: "Tough family, strong oxen. Final score tripled.", hardy: true }
+];
+
+const ILLNESSES = ["dysentery", "cholera", "typhoid fever", "measles", "a fever", "exhaustion"];
+
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+
+// ---------- game state ----------
+let G = null;
+
+function newState() {
+  return {
+    profession: null,
+    money: 0,
+    family: [],            // {name, health 0..100, alive, sick:null|string, sickDays}
+    oxen: 0,
+    food: 0,               // pounds
+    clothing: 0,           // sets
+    ammo: 0,               // bullets
+    parts: { wheel: 0, axle: 0, tongue: 0 },
+    medicine: 0,           // doses of laudanum & remedies
+    mile: 0,
+    day: 0,                // days since departure
+    month: 3, date: 1,     // April 1
+    pace: 1,               // 0 slow, 1 steady, 2 grueling
+    rations: 1,            // 0 meager, 1 normal, 2 generous
+    weather: "fair",
+    shelterQuality: 0,     // improves when you stop to build shelter; decays
+    nextLandmark: 1,
+    wagonBroken: null,
+    trailLog: []
+  };
+}
+
+function paceMiles() { return [12, 18, 24][G.pace]; }
+function rationLbs() { return [1, 2, 3][G.rations]; }  // per person per day
+
+function aliveMembers() { return G.family.filter(m => m.alive); }
+
+// ---------- status display ----------
+function calendar() {
+  G.date++;
+  const dim = [31,28,31,30,31,30,31,31,30,31,30,31];
+  if (G.date > dim[G.month]) { G.date = 1; G.month = (G.month + 1) % 12; }
+}
+function dateStr() { return MONTHS[G.month] + " " + G.date + ", 1848"; }
+
+function weatherFor() {
+  // seasonal + altitude flavor
+  const cold = (G.month >= 9 || G.month <= 2) || (G.mile > 800 && G.mile < 1100 && Math.random() < 0.25);
+  const roll = Math.random();
+  if (cold) {
+    if (roll < 0.20) return "snow";
+    if (roll < 0.45) return "bitter cold";
+    if (roll < 0.65) return "cold rain";
+    return "cold";
+  }
+  if (roll < 0.10) return "thunderstorm";
+  if (roll < 0.25) return "rain";
+  if (roll < 0.35) return "scorching heat";
+  return "fair";
+}
+
+function updateStatus() {
+  if (!G) { statusbar.innerHTML = ""; trailmap.textContent = ""; return; }
+  const alive = aliveMembers().length;
+  statusbar.innerHTML =
+    `<span>Date: <b>${dateStr()}</b></span>` +
+    `<span>Miles: <b>${G.mile}</b> / 2040</span>` +
+    `<span>Weather: <b>${G.weather}</b></span>` +
+    `<span>Family: <b>${alive}/${G.family.length}</b></span>` +
+    `<span>Food: <b>${G.food} lbs</b></span>` +
+    `<span>Oxen: <b>${G.oxen}</b></span>` +
+    `<span>Money: <b>$${G.money.toFixed(2)}</b></span>`;
+  // trail map
+  const width = 52;
+  const pos = clamp(Math.round(G.mile / 2040 * width), 0, width);
+  let line = "";
+  for (let i = 0; i <= width; i++) line += (i === pos ? "@" : "·");
+  trailmap.textContent = "Independence " + line + " Oregon\n" +
+    " ".repeat(13 + pos) + "^ your wagon";
+}
+
+// ---------- setup flow ----------
+function startGame() {
+  G = null;
+  updateStatus();
+  clearScreen();
+  print("You are a family setting out from Independence, Missouri in the spring of 1848, bound for the rich farmland of Oregon's Willamette Valley.");
+  print("Two thousand miles of prairie, desert, rivers, and mountains lie ahead. Whether your family eats, stays warm, and survives is up to you.");
+  rule();
+  print("Many kinds of people made the trip. What was your life back east?");
+  ask(PROFESSIONS.map((p, i) => ({
+    label: `${i + 1}. ${p.name} — $${p.money}. ${p.desc}`,
+    fn: () => chooseProfession(i)
+  })));
+}
+
+function chooseProfession(i) {
+  G = newState();
+  G.profession = PROFESSIONS[i];
+  G.money = PROFESSIONS[i].money;
+  print(`You are a ${PROFESSIONS[i].name.toLowerCase()} with $${G.money} to your name.`, "good");
+  rule();
+  print("Who is making the journey? Enter the names of your family, head of household first.");
+  namingStep(0);
+}
+
+const DEFAULT_NAMES = ["Pa", "Ma", "Eliza", "Samuel", "Little John"];
+function namingStep(n) {
+  if (n >= 5) { finishNaming(); return; }
+  const role = ["head of household", "spouse", "first child", "second child", "third child"][n];
+  askText(`Name of ${role} (blank for "${DEFAULT_NAMES[n]}"${n >= 2 ? ', type "done" to stop' : ""})`, v => {
+    if (n >= 2 && v.toLowerCase() === "done") { finishNaming(); return; }
+    const name = v || DEFAULT_NAMES[n];
+    G.family.push({ name, health: 100, alive: true, sick: null, sickDays: 0 });
+    print(`  ${name} joins the wagon.`);
+    namingStep(n + 1);
+  });
+}
+
+function finishNaming() {
+  if (G.family.length === 0) {
+    G.family.push({ name: "Pa", health: 100, alive: true, sick: null, sickDays: 0 });
+    print("  Pa will make the trip alone.");
+  }
+  rule();
+  print("Before leaving, you should stock your wagon at Matt's General Store.");
+  storeVisit(true);
+}
+
+// ---------- store ----------
+const STORE = [
+  { key: "oxen",     label: "Oxen (yoke of 2)",       price: 40,   unit: "yoke" },
+  { key: "food",     label: "Food",                    price: 0.20, unit: "lb", step: 50 },
+  { key: "clothing", label: "Clothing",                price: 10,   unit: "set" },
+  { key: "ammo",     label: "Ammunition (box of 20)",  price: 2,    unit: "box" },
+  { key: "wheel",    label: "Spare wagon wheel",       price: 10,   unit: "wheel" },
+  { key: "axle",     label: "Spare wagon axle",        price: 10,   unit: "axle" },
+  { key: "tongue",   label: "Spare wagon tongue",      price: 10,   unit: "tongue" },
+  { key: "medicine", label: "Medicine kit",            price: 15,   unit: "kit" }
+];
+
+function storeVisit(initial, markup) {
+  markup = markup || 1;
+  rule();
+  print(`— MATT'S GENERAL STORE${markup > 1 ? " (frontier prices)" : ""} —  You have $${G.money.toFixed(2)}`);
+  print(`Wagon: ${G.oxen} oxen, ${G.food} lbs food, ${G.clothing} clothing sets, ${G.ammo} bullets, ` +
+        `${G.parts.wheel} wheels / ${G.parts.axle} axles / ${G.parts.tongue} tongues, ${G.medicine} medicine kits`, "sys");
+  const opts = STORE.map(item => {
+    const price = item.price * markup;
+    const qty = item.step || (item.key === "oxen" ? 1 : 1);
+    const label = item.key === "food"
+      ? `Buy 50 lbs food — $${(price * 50).toFixed(2)}`
+      : `Buy ${item.label} — $${price.toFixed(2)}`;
+    return {
+      label,
+      fn: () => {
+        const cost = item.key === "food" ? price * 50 : price;
+        if (G.money < cost) { print("You cannot afford that.", "warn"); storeVisit(initial, markup); return; }
+        G.money -= cost;
+        if (item.key === "food") G.food += 50;
+        else if (item.key === "oxen") G.oxen += 2;
+        else if (item.key === "ammo") G.ammo += 20;
+        else if (item.key === "clothing") G.clothing += 1;
+        else if (item.key === "medicine") G.medicine += 1;
+        else G.parts[item.key] += 1;
+        updateStatus();
+        storeVisit(initial, markup);
+      }
+    };
+  });
+  opts.push({
+    label: initial ? "Leave the store and hit the trail" : "Leave the store",
+    fn: () => {
+      if (initial && G.oxen < 2) {
+        print("Matt leans over the counter: \"Friend, you'll not get ten miles without at least one yoke of oxen.\"", "warn");
+        storeVisit(initial, markup);
+        return;
+      }
+      if (initial) departIndependence();
+      else fortMenu();
+    }
+  });
+  ask(opts);
+}
+
+function departIndependence() {
+  clearScreen();
+  print("April 1, 1848. The wagon is loaded, the oxen yoked. Friends wave from the edge of town until the prairie swallows them behind you.", "good");
+  print("The Oregon Trail stretches west.");
+  G.weather = weatherFor();
+  updateStatus();
+  travelMenu();
+}
+
+// ---------- main travel loop ----------
+function travelMenu(note) {
+  updateStatus();
+  if (note) print(note, "sys");
+  ask([
+    { label: "Continue on the trail", fn: () => travelDays(1) },
+    { label: "Travel hard for 3 days", fn: () => travelDays(3) },
+    { label: "Rest a day (recover health, eat food)", fn: restDay },
+    { label: "Hunt for food" + (G.ammo <= 0 ? " (no ammunition!)" : ""), fn: startHunt, disabled: G.ammo <= 0 },
+    { label: "Make camp & build shelter (1 day, protects from weather)", fn: buildShelter },
+    { label: `Change pace (now: ${["slow","steady","grueling"][G.pace]})`, fn: changePace },
+    { label: `Change rations (now: ${["meager","normal","generous"][G.rations]})`, fn: changeRations },
+    { label: "Check family & supplies", fn: checkStatus }
+  ]);
+}
+
+function changePace() {
+  ask([
+    { label: "Slow — 12 miles/day, easy on family and oxen", fn: () => { G.pace = 0; travelMenu("You settle into a slow pace."); } },
+    { label: "Steady — 18 miles/day", fn: () => { G.pace = 1; travelMenu("You keep a steady pace."); } },
+    { label: "Grueling — 24 miles/day, wears everyone down", fn: () => { G.pace = 2; travelMenu("You push the oxen hard."); } }
+  ]);
+}
+
+function changeRations() {
+  ask([
+    { label: "Meager — 1 lb/person/day. Saves food, costs health.", fn: () => { G.rations = 0; travelMenu("You tighten everyone's belts."); } },
+    { label: "Normal — 2 lbs/person/day", fn: () => { G.rations = 1; travelMenu("Normal rations it is."); } },
+    { label: "Generous — 3 lbs/person/day. Keeps spirits and health up.", fn: () => { G.rations = 2; travelMenu("The family eats well tonight."); } }
+  ]);
+}
+
+function checkStatus() {
+  rule();
+  print("— THE FAMILY —");
+  G.family.forEach(m => {
+    if (!m.alive) { print(`  ${m.name}: deceased`, "bad"); return; }
+    const state = m.sick ? ` — suffering from ${m.sick}` : "";
+    const hp = m.health > 70 ? "good" : m.health > 40 ? "fair" : m.health > 15 ? "poor" : "very poor";
+    print(`  ${m.name}: health ${hp} (${m.health}/100)${state}`, m.sick || m.health < 40 ? "warn" : undefined);
+  });
+  print("— THE WAGON —");
+  print(`  ${G.oxen} oxen · ${G.food} lbs food · ${G.clothing} clothing sets · ${G.ammo} bullets`);
+  print(`  Spares: ${G.parts.wheel} wheel(s), ${G.parts.axle} axle(s), ${G.parts.tongue} tongue(s) · ${G.medicine} medicine kit(s)`);
+  print(`  Shelter readiness: ${G.shelterQuality > 1 ? "well prepared" : G.shelterQuality > 0 ? "fair" : "none"} · $${G.money.toFixed(2)}`);
+  travelMenu();
+}
+
+function travelDays(n) {
+  for (let i = 0; i < n; i++) {
+    if (!G) return;
+    if (!stepDay(true)) return; // interrupted by event/landmark/death screen
+  }
+  travelMenu();
+}
+
+// returns false if the loop should stop (an event took over the UI)
+function stepDay(moving) {
+  G.day++;
+  calendar();
+  G.weather = weatherFor();
+  G.shelterQuality = Math.max(0, G.shelterQuality - 0.5);
+
+  // movement
+  if (moving && !G.wagonBroken) {
+    let miles = paceMiles();
+    if (G.oxen < 4) miles = Math.round(miles * 0.7);
+    if (G.oxen < 2) miles = 0;
+    if (G.weather === "snow" || G.weather === "thunderstorm") miles = Math.round(miles * 0.5);
+    if (G.mile > 1700) miles = Math.round(miles * 0.8); // mountains
+    G.mile = clamp(G.mile + miles, 0, 2040);
+  }
+
+  consumeFood();
+  applyDailyHealth(moving);
+  progressIllness();
+
+  updateStatus();
+
+  if (checkAllDead()) return false;
+
+  // reached a landmark?
+  const lm = LANDMARKS[G.nextLandmark];
+  if (lm && G.mile >= lm.mile) {
+    G.mile = lm.mile;
+    G.nextLandmark++;
+    updateStatus();
+    arriveLandmark(lm);
+    return false;
+  }
+
+  // random events while moving
+  if (moving && Math.random() < 0.30) {
+    return !randomEvent();  // randomEvent returns true if it took over the UI
+  }
+  return true;
+}
+
+function consumeFood() {
+  const need = aliveMembers().length * rationLbs();
+  if (G.food >= need) {
+    G.food -= need;
+  } else {
+    G.food = 0;
+    aliveMembers().forEach(m => m.health -= 6);
+    if (Math.random() < 0.4) print("There is not enough food to go around. The children go to bed hungry.", "bad");
+  }
+}
+
+function applyDailyHealth(moving) {
+  const hardy = G.profession.hardy ? 1 : 0;
+  aliveMembers().forEach(m => {
+    let delta = 0;
+    // rations
+    delta += [-2, 0, 1][G.rations];
+    // pace
+    if (moving) delta += [1, 0, -2][G.pace];
+    // weather vs clothing & shelter
+    const coldWeather = ["snow", "bitter cold", "cold rain", "cold"].includes(G.weather);
+    if (coldWeather) {
+      const protectedFromCold = G.clothing >= aliveMembers().length || G.shelterQuality > 0;
+      if (!protectedFromCold) delta -= (G.weather === "bitter cold" || G.weather === "snow") ? 5 : 3;
+      else delta -= 1;
+    }
+    if (G.weather === "scorching heat" && moving) delta -= 1;
+    delta += hardy;
+    m.health = clamp(m.health + delta, 0, 100);
+    if (m.health <= 0) killMember(m, m.sick || "the hardships of the trail");
+  });
+}
+
+function progressIllness() {
+  aliveMembers().forEach(m => {
+    if (!m.sick) return;
+    m.sickDays++;
+    m.health -= 5;
+    // recovery chance improves with rest quality
+    const recover = 0.12 + (G.rations === 2 ? 0.05 : 0) + (G.shelterQuality > 0 ? 0.08 : 0);
+    if (Math.random() < recover || m.sickDays > 12) {
+      print(`${m.name} has recovered from ${m.sick}.`, "good");
+      m.sick = null; m.sickDays = 0;
+    }
+    if (m.health <= 0) killMember(m, m.sick || "illness");
+  });
+}
+
+function killMember(m, cause) {
+  if (!m.alive) return;
+  m.alive = false;
+  m.health = 0;
+  print(`${m.name} has died of ${cause}. You bury ${m.name} beside the trail and mark the grave with a wooden cross.`, "bad");
+  G.trailLog.push(`${m.name} — died of ${cause}, mile ${G.mile}`);
+}
+
+function checkAllDead() {
+  if (aliveMembers().length === 0) {
+    gameOver(false, "The trail has claimed your entire family.");
+    return true;
+  }
+  return false;
+}
+
+// ---------- random events ----------
+function randomEvent() {
+  // returns true if the event took over the UI (shows its own menu)
+  const events = [];
+
+  events.push(() => { // illness
+    const victim = pick(aliveMembers());
+    if (victim.sick) return false;
+    victim.sick = pick(ILLNESSES);
+    print(`${victim.name} has taken ill with ${victim.sick}.`, "bad");
+    if (G.medicine > 0) {
+      ask([
+        { label: `Use a medicine kit (${G.medicine} left)`, fn: () => {
+            G.medicine--;
+            victim.health = clamp(victim.health + 15, 0, 100);
+            if (Math.random() < 0.6) {
+              print(`The medicine works. ${victim.name} is on the mend.`, "good");
+              victim.sick = null;
+            } else {
+              print(`The medicine eases the suffering, but ${victim.name} is still sick.`, "warn");
+            }
+            travelMenu();
+          } },
+        { label: "Save the medicine and press on", fn: () => travelMenu() }
+      ]);
+      return true;
+    }
+    return false;
+  });
+
+  events.push(() => { // wagon breakage
+    const part = pick(["wheel", "axle", "tongue"]);
+    print(`CRACK! The wagon ${part} has broken.`, "bad");
+    return wagonBreak(part);
+  });
+
+  events.push(() => { // ox trouble
+    if (G.oxen <= 0) return false;
+    if (Math.random() < 0.5) {
+      G.oxen--;
+      print("One of your oxen has died. The team pulls slower now.", "bad");
+    } else {
+      print("An ox has wandered off in the night. You lose a day searching before finding it grazing in a draw.", "warn");
+      stepDayQuiet();
+    }
+    return false;
+  });
+
+  events.push(() => { // theft
+    if (Math.random() < 0.5 && G.food > 40) {
+      const stolen = 20 + rnd(40);
+      G.food = Math.max(0, G.food - stolen);
+      print(`Thieves crept into camp during the night and made off with ${stolen} lbs of food.`, "bad");
+    } else if (G.ammo > 10) {
+      const stolen = 10 + rnd(20);
+      G.ammo = Math.max(0, G.ammo - stolen);
+      print(`Thieves stole ${stolen} bullets while the family slept.`, "bad");
+    } else return false;
+    return false;
+  });
+
+  events.push(() => { // good fortune
+    const roll = rnd(4);
+    if (roll === 0) { const f = 25 + rnd(50); G.food += f; print(`You come upon wild berries and edible roots — the family gathers ${f} lbs of food.`, "good"); }
+    else if (roll === 1) { print("An eastbound rider shares news and coffee. Spirits lift.", "good"); aliveMembers().forEach(m => m.health = clamp(m.health + 5, 0, 100)); }
+    else if (roll === 2) { const m2 = 5 + rnd(20); G.money += m2; print(`You find an abandoned wagon. Among the wreckage: $${m2} in coin.`, "good"); }
+    else { print("A friendly band of Pawnee trade with you — fresh vegetables for a little tobacco.", "good"); G.food += 20; }
+    return false;
+  });
+
+  events.push(() => { // severe weather event
+    if (G.weather === "thunderstorm" || G.weather === "snow") {
+      print(`A ${G.weather === "snow" ? "blizzard" : "violent storm"} pins the wagon down. You lose a day sheltering as best you can.`, "warn");
+      if (G.shelterQuality <= 0 && G.clothing < aliveMembers().length) {
+        print("With no proper shelter and too few warm clothes, the family suffers badly.", "bad");
+        aliveMembers().forEach(m => m.health -= 8);
+      }
+      stepDayQuiet();
+      return false;
+    }
+    return false;
+  });
+
+  events.push(() => { // lost trail
+    print("Heavy going — you lose the trail among the bluffs and spend hours backtracking.", "warn");
+    G.mile = Math.max(0, G.mile - (4 + rnd(8)));
+    return false;
+  });
+
+  // try events until one applies
+  for (let i = 0; i < 5; i++) {
+    const took = pick(events)();
+    if (took !== false) return took === true;
+    if (Math.random() < 0.6) break;
+  }
+  return false;
+}
+
+function stepDayQuiet() {
+  G.day++; calendar(); consumeFood(); applyDailyHealth(false); progressIllness(); updateStatus(); checkAllDead();
+}
+
+function wagonBreak(part) {
+  G.wagonBroken = part;
+  const canFix = G.parts[part] > 0;
+  const carpenter = G.profession.repair;
+  ask([
+    { label: canFix ? `Replace it with your spare ${part}` : `No spare ${part}! Try to jury-rig a repair`, fn: () => {
+        if (canFix) {
+          G.parts[part]--;
+          G.wagonBroken = null;
+          print(`You swap in the spare ${part} and roll on.`, "good");
+          travelMenu();
+        } else {
+          const odds = carpenter ? 0.8 : 0.45;
+          print("You lose a day laboring over the wagon...", "sys");
+          stepDayQuiet();
+          if (!G) return;
+          if (Math.random() < odds) {
+            G.wagonBroken = null;
+            print(`${carpenter ? "Your carpenter's hands know the work — " : ""}the makeshift ${part} holds. For now.`, "good");
+            travelMenu();
+          } else {
+            print("The repair fails. You'll have to try again tomorrow.", "bad");
+            wagonBreak(part);
+          }
+        }
+      } },
+    { label: "Abandon supplies to lighten the load and limp onward (lose 100 lbs food)", fn: () => {
+        G.food = Math.max(0, G.food - 100);
+        G.wagonBroken = null;
+        print("You shift weight off the broken corner, abandon a crate of provisions, and creep forward at half speed.", "warn");
+        travelMenu();
+      } }
+  ]);
+  return true;
+}
+
+// ---------- landmarks, forts, rivers ----------
+function arriveLandmark(lm) {
+  rule();
+  print(`You have reached ${lm.name}.  (${dateStr()}, mile ${lm.mile})`, "good");
+  if (lm.end) { gameOver(true); return; }
+  if (lm.river) { riverCrossing(lm); return; }
+  if (lm.fort) {
+    print("Inside the walls: trail-worn emigrants, traders, and a well-stocked (if pricey) store.");
+    fortMenu();
+    return;
+  }
+  // scenic landmark
+  print(pick([
+    "The family carves their names in the rock alongside a thousand others.",
+    "You pause to take in the sight. Even Little Ones fall quiet.",
+    "Other emigrant parties are camped nearby, trading news of the trail ahead."
+  ]), "sys");
+  travelMenu();
+}
+
+function fortMenu() {
+  ask([
+    { label: "Trade at the fort store (prices 50% higher out here)", fn: () => storeVisit(false, 1.5) },
+    { label: "Rest here a day", fn: () => { restDay(true); } },
+    { label: "Ask about the trail ahead", fn: () => {
+        print(pick([
+          "\"Snake River's running high this year. Caulk your wagon tight or pay the ferryman.\"",
+          "\"Grass is thin ahead — keep your oxen fed and rested or you'll lose 'em.\"",
+          "\"Cholera's been through the companies ahead of you. Boil your water, friend.\"",
+          "\"Get over the Blue Mountains before the snow flies, or you'll winter in a drift.\"",
+          "\"Hunting's good along the Platte. Save your bacon and shoot buffalo.\""
+        ]), "sys");
+        fortMenu();
+      } },
+    { label: "Move on down the trail", fn: () => travelMenu() }
+  ]);
+}
+
+function riverCrossing(lm) {
+  const depth = lm.river.depth + rnd(4) - 1;
+  print(`The river is about ${lm.river.width} feet across and runs ${depth} feet deep at the crossing.`, "warn");
+  const ferryCost = lm.river.columbia ? 25 : 10;
+  const opts = [
+    { label: "Ford the river (free — safe if shallow)", fn: () => attemptCrossing(depth <= 3 ? 0.95 : depth <= 5 ? 0.6 : 0.25, lm) },
+    { label: "Caulk the wagon and float across (risky in rough water)", fn: () => attemptCrossing(depth <= 6 ? 0.75 : 0.55, lm) },
+    { label: `Take the ferry — $${ferryCost}`, fn: () => {
+        if (G.money < ferryCost) { print("You cannot afford the ferry.", "warn"); riverCrossing(lm); return; }
+        G.money -= ferryCost;
+        print("The ferryman poles you across. Dry boots and no drama — money well spent.", "good");
+        updateStatus();
+        travelMenu();
+      } },
+    { label: "Wait a day and hope the water drops", fn: () => {
+        stepDayQuiet();
+        if (!G) return;
+        print("You camp on the bank. The next morning...", "sys");
+        riverCrossing({ ...lm, river: { ...lm.river, depth: Math.max(2, lm.river.depth - 1) } });
+      } }
+  ];
+  if (lm.river.columbia) {
+    print("This is the Columbia. Emigrants here either raft the rapids or pay dearly for passage.", "sys");
+  }
+  ask(opts);
+}
+
+function attemptCrossing(successOdds, lm) {
+  if (Math.random() < successOdds) {
+    print("The oxen strain, water sluices through the wagon box — and you make the far bank, dripping but whole.", "good");
+    travelMenu();
+  } else {
+    const disaster = rnd(3);
+    if (disaster === 0) {
+      const lost = 60 + rnd(100);
+      G.food = Math.max(0, G.food - lost);
+      print(`Midstream, the wagon tips! You save the family but lose ${lost} lbs of food to the current.`, "bad");
+    } else if (disaster === 1 && G.oxen > 0) {
+      G.oxen--;
+      print("An ox loses its footing and is swept away, bellowing, downriver.", "bad");
+    } else {
+      const victim = pick(aliveMembers());
+      victim.health = clamp(victim.health - 30, 0, 100);
+      print(`${victim.name} is pulled under and dragged out coughing and half-drowned.`, "bad");
+      if (victim.health <= 0) killMember(victim, "drowning");
+      if (checkAllDead()) return;
+    }
+    print("Battered, you regroup on the far bank.", "sys");
+    updateStatus();
+    travelMenu();
+  }
+}
+
+// ---------- rest & shelter ----------
+function restDay(atFort) {
+  print(atFort ? "You rest within the fort's walls." : "You circle the wagon and rest for a day.", "sys");
+  G.day++; calendar(); consumeFood();
+  aliveMembers().forEach(m => {
+    m.health = clamp(m.health + (atFort ? 12 : 8) + (G.rations === 2 ? 3 : 0), 0, 100);
+  });
+  progressIllness();
+  G.weather = weatherFor();
+  updateStatus();
+  if (checkAllDead()) return;
+  if (atFort) fortMenu(); else travelMenu("Everyone feels a little stronger.");
+}
+
+function buildShelter() {
+  print("You spend the day cutting brush and canvas into a proper camp — a windbreak, a dry floor, a good fire.", "sys");
+  G.day++; calendar(); consumeFood();
+  G.shelterQuality = 4; // lasts ~8 days of decay
+  aliveMembers().forEach(m => m.health = clamp(m.health + 4, 0, 100));
+  progressIllness();
+  G.weather = weatherFor();
+  updateStatus();
+  if (checkAllDead()) return;
+  travelMenu("The camp is snug. Bad weather will trouble you less for the next week or so.");
+}
+
+// ---------- hunting minigame ----------
+let hunt = null;
+function startHunt() {
+  print("You take the rifle and slip away from the wagon...", "sys");
+  choicesEl.innerHTML = "";
+  huntbox.style.display = "block";
+  hunt = { time: 15, bagged: 0, shots: 0, timerId: null, spawnId: null };
+  hunthud.textContent = `Time: ${hunt.time}s · Ammo: ${G.ammo} · Meat: 0 lbs — click the game!`;
+  hunt.timerId = setInterval(() => {
+    hunt.time--;
+    hunthud.textContent = `Time: ${hunt.time}s · Ammo: ${G.ammo} · Meat: ${hunt.bagged} lbs`;
+    if (hunt.time <= 0 || G.ammo <= 0) endHunt();
+  }, 1000);
+  hunt.spawnId = setInterval(spawnCritter, 900);
+  spawnCritter();
+}
+
+const CRITTERS = [
+  { emoji: "🐇", meat: 4,  speed: 3200 },
+  { emoji: "🦌", meat: 35, speed: 2600 },
+  { emoji: "🦃", meat: 8,  speed: 3000 },
+  { emoji: "🦬", meat: 150, speed: 4200, rare: true }
+];
+
+function spawnCritter() {
+  if (!hunt) return;
+  const type = Math.random() < 0.12 ? CRITTERS[3] : pick(CRITTERS.slice(0, 3));
+  const el = document.createElement("div");
+  el.className = "critter";
+  el.textContent = type.emoji;
+  const goingRight = Math.random() < 0.5;
+  const y = 20 + rnd(huntbox.clientHeight - 60);
+  el.style.top = y + "px";
+  el.style.left = goingRight ? "-40px" : (huntbox.clientWidth + 10) + "px";
+  el.style.transition = `left ${type.speed}ms linear`;
+  huntbox.appendChild(el);
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    el.style.left = goingRight ? (huntbox.clientWidth + 10) + "px" : "-40px";
+  }));
+  setTimeout(() => el.remove(), type.speed + 100);
+  el.onclick = e => {
+    e.stopPropagation();
+    if (!hunt || G.ammo <= 0) return;
+    G.ammo--; hunt.shots++;
+    hunt.bagged += type.meat;
+    el.style.transition = "none";
+    el.textContent = "💥";
+    setTimeout(() => el.remove(), 300);
+    hunthud.textContent = `Time: ${hunt.time}s · Ammo: ${G.ammo} · Meat: ${hunt.bagged} lbs`;
+    if (G.ammo <= 0) endHunt();
+  };
+}
+
+huntbox.onclick = () => { // missed shot
+  if (!hunt || G.ammo <= 0) return;
+  G.ammo--; hunt.shots++;
+  hunthud.textContent = `Time: ${hunt.time}s · Ammo: ${G.ammo} · Meat: ${hunt.bagged} lbs`;
+  if (G.ammo <= 0) endHunt();
+};
+
+function endHunt() {
+  clearInterval(hunt.timerId);
+  clearInterval(hunt.spawnId);
+  const bagged = hunt.bagged, shots = hunt.shots;
+  hunt = null;
+  huntbox.style.display = "none";
+  huntbox.querySelectorAll(".critter").forEach(el => el.remove());
+  const carried = Math.min(bagged, 200);
+  G.food += carried;
+  G.day++; calendar(); consumeFood(); progressIllness(); G.weather = weatherFor();
+  updateStatus();
+  if (bagged === 0) print(`You fire ${shots} shot(s) but come back to camp empty-handed.`, "warn");
+  else if (carried < bagged) print(`A fine hunt — ${bagged} lbs of game! But you can only carry ${carried} lbs back to the wagon before the rest spoils.`, "good");
+  else print(`You return to the wagon with ${carried} lbs of fresh meat.`, "good");
+  if (checkAllDead()) return;
+  travelMenu();
+}
+
+// ---------- endings ----------
+function gameOver(won, reason) {
+  rule();
+  if (won) {
+    const survivors = aliveMembers();
+    print("After " + G.day + " days and two thousand miles, the wagon crests the last hill —", "good");
+    print("and below spreads the Willamette Valley: green fields, timber, and a river winking in the sun.", "good");
+    print(`${survivors.map(m => m.name).join(", ")} ${survivors.length > 1 ? "have" : "has"} made it to Oregon.`, "good");
+    if (survivors.length < G.family.length) {
+      print("You made it — but not all of you. Those left along the trail are not forgotten:", "warn");
+      G.trailLog.forEach(l => print("  ✝ " + l, "sys"));
+    }
+    // scoring
+    let score = survivors.length * 400;
+    score += survivors.reduce((s, m) => s + m.health, 0);
+    score += G.oxen * 20 + Math.floor(G.food / 5) + Math.floor(G.money);
+    score += G.parts.wheel * 10 + G.parts.axle * 10 + G.parts.tongue * 10 + G.medicine * 10;
+    score *= G.profession.bonus;
+    print(`FINAL SCORE: ${score}  (x${G.profession.bonus} ${G.profession.name.split(" ")[0].toLowerCase()}'s bonus)`, "warn");
+  } else {
+    print(reason, "bad");
+    print("Somewhere on the prairie, wind moves through the grass over " + G.family.length + " wooden crosses.", "sys");
+    G.trailLog.forEach(l => print("  ✝ " + l, "sys"));
+    print("GAME OVER", "bad");
+  }
+  ask([{ label: "Play again", fn: startGame }]);
+}
+
+// ---------- boot ----------
+startGame();
+</script>
+</body>
+</html>
