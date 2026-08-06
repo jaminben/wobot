@@ -576,10 +576,27 @@ function startGame() {
   print("Two thousand miles of prairie, desert, rivers, and mountains lie ahead. Whether your family eats, stays warm, and survives is up to you.");
   rule();
   print("Many kinds of people made the trip. What was your life back east?");
-  ask(PROFESSIONS.map((p, i) => ({
-    label: `${i + 1}. ${p.name} — $${p.money}. ${p.desc}`,
-    fn: () => chooseProfession(i)
-  })));
+  ask([
+    { label: "★ QUICK START — the farmer family, wagon already loaded, straight to the trail", fn: quickStart },
+    ...PROFESSIONS.map((p, i) => ({
+      label: `${i + 1}. ${p.name} — $${p.money}. ${p.desc}`,
+      fn: () => chooseProfession(i)
+    }))
+  ]);
+}
+
+function quickStart() {
+  G = newState();
+  G.profession = PROFESSIONS[2];                          // hardy farmer, x3 score
+  G.money = PROFESSIONS[2].money - KIT.cost;
+  DEFAULT_NAMES.forEach(name =>
+    G.family.push({ name, health: 100, alive: true, sick: null, sickDays: 0 }));
+  G.oxen = KIT.oxen; G.food = KIT.food; G.clothing = KIT.clothing; G.ammo = KIT.ammo;
+  G.parts = { wheel: KIT.wheel, axle: KIT.axle, tongue: KIT.tongue };
+  G.medicine = KIT.medicine;
+  departIndependence();
+  print(`${DEFAULT_NAMES.join(", ")} — farmers from Illinois with a fully loaded wagon and $${G.money.toFixed(2)} to spare.`, "sys");
+  print("Hit \"Roll on\" and head west. Hunt when food runs low; rest or camp when health fades.", "sys");
 }
 
 function chooseProfession(i) {
